@@ -40,7 +40,7 @@ function actionForm(s,a,ctx){
       ${other.map(d=>`<div class="activity"><b>${E(d.name)}</b><small class="muted">${E(d.fitProblem)}</small></div>`).join('')}</details>`:'';
     if(!fit.length)return open+`<p class="muted">No approved driver's truck fits this load (${E(s.type)}, ${s.kg} kg, ${s.pallets} pallets).</p>${why}</form>`;
     return open+`<div class="field"><label for="driverId">Driver whose truck fits (${fit.length})</label><select id="driverId" name="driverId">${fit.map(d=>
-      `<option value="${E(d.id)}">${E(d.name)} · ${E(d.type||'')} · ${d.kg||0} kg · ${d.pallets||0} pallets${d.area?' · '+E(d.area):''}</option>`).join('')}</select></div>
+      `<option value="${E(d.id)}">${E(d.name)}${d.score?.count?` ★${d.score.avg}`:''} · ${E(d.type||'')} · ${d.kg||0} kg · ${d.pallets||0} pallets${d.area?' · '+E(d.area):''}</option>`).join('')}</select></div>
       ${s.rate!=null?`<p class="muted">Driver will be offered ${money(s.rate)}.</p>`:''}${submit}${why}</form>`;
   }
   if(a==='pickup') return open+`<p class="muted" style="margin-bottom:12px">Take a photo of the goods loaded in the truck. It is your proof of what you picked up.</p>
@@ -59,6 +59,16 @@ function quotesCard(q){
     ${x.price!==undefined?`<span>Price ${money(x.price)}</span>`:''}${x.rate!==undefined?`<span>Rate ${money(x.rate)}</span>`:''}
     <small class="muted">${x.reason?E(x.reason)+' · '+when(x.archived_at):'Current'}</small></div>`;
   return `<div class="card"><h2>Quote history</h2>${q.current?line(q.current):''}${q.history.map(line).join('')}</div>`;
+}
+
+function ratingCard(s,actor){
+  if(s.status!=='Delivered'||!s.driver_id)return '';
+  if(s.rating)return `<div class="card"><h2>Rating</h2><div class="stars">${'★'.repeat(s.rating.stars)}<span style="color:#d5dbe3">${'★'.repeat(5-s.rating.stars)}</span></div>
+    ${s.rating.comment?`<p>"${E(s.rating.comment)}"</p>`:''}</div>`;
+  if(actor.role!=='store')return '';
+  return `<form class="card" onsubmit="window.__rate('${s.id}',event)"><h2>How did it go?</h2><p class="muted">Rate the delivery. It helps YYC send you the best drivers.</p>
+    <input type="hidden" name="stars"><div class="stars" style="margin:8px 0">${[1,2,3,4,5].map(n=>`<button type="button" aria-label="${n} stars" onclick="window.__pickStars(${n},this)">★</button>`).join('')}</div>
+    ${field('comment','Comment (optional)','text','e.g. On time, very careful with the pallets','',false)}<button class="btn small">Send rating</button></form>`;
 }
 
 const KIND_LABEL={pickup:'Proof of pickup',delivery:'Proof of delivery',signature:'Receiver signature',issue:'Problem photo',other:'Photo',document:'Document'};
@@ -112,7 +122,9 @@ export function caseView(s,actor,ctx={}){
       ${simple.length?`<div class="row wrap" style="margin-top:12px">${simple.map(a=>
         `<button class="btn ${a==='cancel'||a==='decline'?'light':''}" onclick="window.__act('${s.id}','${a}')">${ACTION_LABELS[a]||a}</button>`).join('')}</div>`:''}
       ${forms.map(a=>actionForm(s,a,ctx)).join('')}
-      ${actions.length?'':'<p class="muted">Nothing for you to do right now.</p>'}</div>
+      ${actions.length?'':'<p class="muted">Nothing for you to do right now.</p>'}
+      ${actor.role==='store'?`<button class="btn small light" style="margin-top:12px" onclick="window.__bookAgain('${s.id}')">Book again ↻</button>`:''}</div>
+    ${ratingCard(s,actor)}
     ${photosCard(s,ctx.photos||[])}
     ${quotesCard(ctx.quotes)}
     ${issuesCard(s,actor,ctx.issues||[],ctx.reasons||['Other'])}

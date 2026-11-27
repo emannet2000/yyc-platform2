@@ -19,6 +19,8 @@ await createApp({
     live:{},
     notifications:{},
     money:{},
-    alerts:{worker:true}   // the every-minute late/signal checks run here only
+    alerts:{worker:true},
+    ratings:{},
+    reports:{}   // the every-minute late/signal checks run here only
   }
 });

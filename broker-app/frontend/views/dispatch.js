@@ -39,5 +39,5 @@ export async function render(){
       <button class="textbtn" onclick="window.__open('${s.id}')">${s.status==='Awaiting quote'?'Quote':'Dispatch'} →</button></div>`).join('')||'<p class="muted">All clear.</p>'}</div>
   <div class="card"><h2>Fleet (${drivers.length})</h2>
     ${awaitingApproval?`<p><span class="tag amber">${awaitingApproval} awaiting approval</span> <button class="textbtn" onclick="window.__nav('approvals')">Review →</button></p>`:''}
-    ${drivers.map(d=>`<div class="activity"><b>${E(d.name)}</b> · ${E(d.truck||'')}<br><small>${d.approved?'Approved':'Pending'} · ${E(d.type||'')} · ${d.kg||0} kg · ${d.pallets||0} pallets${d.liftgate?' · liftgate':''}</small></div>`).join('')}</div></div>`;
+    ${drivers.map(d=>`<div class="activity"><b>${E(d.name)}</b>${d.score?.count?` <span class="tag amber">★ ${d.score.avg}</span>`:''} · ${E(d.truck||'')}<br><small>${d.approved?'Approved':'Pending'} · ${E(d.type||'')} · ${d.kg||0} kg · ${d.pallets||0} pallets${d.liftgate?' · liftgate':''}</small></div>`).join('')}</div></div>`;
 }

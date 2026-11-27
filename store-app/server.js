@@ -17,6 +17,8 @@ await createApp({
     live:{},
     notifications:{},
     money:{},
-    public:{}
+    public:{},
+    templates:{},
+    ratings:{allowRate:true}
   }
 });

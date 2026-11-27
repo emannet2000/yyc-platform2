@@ -82,9 +82,13 @@ window.__act=(id,action,e)=>{
 
 window.__book=e=>run(e,async()=>{
   // The form field can't be named "window": inside a form's onsubmit it would hide the global window object.
-  const {timeWindow,...f}=formData(e);
+  const {timeWindow,template_name,repeat_days,...f}=formData(e);
   const s=await api.shipments.create({...f,window:timeWindow});
-  toast(`Request ${s.id} sent. YYC will send a quote.`);
+  if(template_name?.trim()){
+    const {requested_date,...fields}=f;
+    await api.templates.save({name:template_name,fields:{...fields,window:timeWindow},repeat_days:new FormData(e.target).getAll('repeat_days').map(Number)});
+  }
+  toast(`Request ${s.id} sent. YYC will send a quote.${template_name?.trim()?' Saved for next time.':''}`);
   window.__nav('shipments');
   await openCase(s.id);
 });
@@ -170,3 +174,45 @@ window.__saveNotify=e=>run(e,async()=>{
 });
 import './money-ui.js';
 window.__checkAlerts=()=>run(null,async()=>{const r=await api.alerts.check();toast(`${r.open.length} open alert(s)`);await mount()});
+
+/* Saved and repeat bookings (store app) */
+const prefill=(fields,from)=>{sessionStorage.setItem('yyc.prefill',JSON.stringify({...fields,_from:from}));window.__close?.();window.__nav('booking')};
+window.__bookAgain=id=>run(null,async()=>{
+  const s=await api.shipments.get(id);
+  prefill({pickup:s.pickup,destination:s.destination,goods:s.goods,pallets:s.pallets,kg:s.kg,type:s.type,window:s.window,unloading:s.unloading,notes:s.notes,
+    pickup_lat:s.pickup_lat,pickup_lng:s.pickup_lng,dest_lat:s.dest_lat,dest_lng:s.dest_lng},s.id);
+});
+window.__useTemplate=id=>run(null,async()=>{
+  const t=(await api.templates.list()).find(x=>x.id===id);
+  if(t)prefill(t.fields,t.name);
+});
+window.__saveRepeat=(id,e)=>run(e,async()=>{
+  const days=new FormData(e.target).getAll('repeat_days').map(Number);
+  await api.templates.update(id,{repeat_days:days});
+  toast(days.length?'Repeat days saved. Requests are created 2 days ahead.':'Repeat turned off');
+  await mount();
+});
+window.__deleteTemplate=id=>run(null,async()=>{
+  if(!confirm('Delete this saved booking?'))return;
+  await api.templates.remove(id);toast('Saved booking deleted');await mount();
+});
+
+/* Ratings (store app) */
+window.__pickStars=(n,btn)=>{const f=btn.form;f.stars.value=n;f.querySelectorAll('.stars button').forEach((b,i)=>b.classList.toggle('on',i<n))};
+window.__rate=(id,e)=>run(e,async()=>{
+  const f=formData(e);
+  if(!f.stars)throw new Error('Choose 1 to 5 stars');
+  await api.shipments.rate(id,{stars:Number(f.stars),comment:f.comment});
+  toast('Thanks for rating this delivery');
+  await refresh();
+});
+
+/* Driver availability */
+window.__setWorkDays=e=>run(e,async()=>{
+  await api.availability.set({work_days:new FormData(e.target).getAll('work_days').map(Number)});
+  toast('Usual working days saved');await mount();
+});
+window.__toggleDay=(date,next)=>run(null,async()=>{
+  await api.availability.set({date,available:next==='reset'?null:next==='on'});
+  await mount();
+});

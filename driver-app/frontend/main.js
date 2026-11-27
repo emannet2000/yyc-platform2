@@ -10,6 +10,7 @@ startApp({
     {page:'offers',icon:'box',label:'Job offers'},
     {page:'jobs',icon:'route',label:'My jobs'},
     {page:'pay',icon:'money',label:'My pay'},
+    {page:'availability',icon:'calendar',label:'My schedule'},
     {page:'profile',icon:'user',label:'My truck'}
   ],
   loadView:page=>import(`./views/${page}.js`)

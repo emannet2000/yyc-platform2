@@ -43,3 +43,15 @@ input[type=file]{padding:9px;background:#f6f8fb}
 .gps{display:flex;align-items:center;gap:10px;font-size:12px;padding:10px 14px;border-radius:8px;background:#edf2f8;margin-top:14px}
 .gps .dot{width:10px;height:10px;border-radius:50%;background:#9aa6b6;flex-shrink:0}.gps.on .dot{background:#3c9a62;box-shadow:0 0 0 4px #3c9a6233}
 .gps.bad .dot{background:#b14932}
+/* Tables and list controls */
+.tablewrap{width:100%;border-collapse:collapse;font-size:13px}
+.tablewrap th{text-align:left;font-size:10px;letter-spacing:1px;color:var(--muted);font-weight:700;padding:10px 8px;border-bottom:1px solid var(--line)}
+.tablewrap td{padding:12px 8px;border-bottom:1px solid #eef1f5;vertical-align:top}.tablewrap td small{display:block;color:var(--muted)}
+.tablebtn{border:1px solid var(--line);background:#fff;border-radius:6px;padding:6px 10px;font-size:12px;font-weight:600;white-space:nowrap}
+.card:has(>.tablewrap){overflow-x:auto}
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}.filters input{flex:1;min-width:200px}.filters select{width:auto}
+.stars{font-size:22px;color:#c8a56b;letter-spacing:2px}.stars button{border:0;background:none;font-size:26px;color:#d5dbe3;padding:0 2px}
+.stars button.on{color:#c8a56b}
+.chips{display:flex;gap:8px;flex-wrap:wrap}.chip{border:1px solid var(--line);background:#fff;border-radius:20px;padding:7px 12px;font-size:12px;font-weight:600}
+.daygrid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}.day{border:1px solid var(--line);border-radius:8px;padding:8px;text-align:center;background:#fff;font-size:12px}
+.day.off{background:#f3f4f6;color:#9aa6b6}.day.on{background:#eaf2ec;color:#2f6a4c}.day b{display:block;font-size:15px}.day.custom{outline:2px solid #c8a56b}

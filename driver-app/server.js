@@ -15,6 +15,8 @@ await createApp({
     photos:{},
     live:{},
     notifications:{},
-    money:{}
+    money:{},
+    drivers:{self:true},
+    ratings:{}
   }
 });
