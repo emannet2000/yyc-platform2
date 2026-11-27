@@ -1,0 +1,22 @@
+{
+  "name": "yyc-platform",
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "start": "node scripts/start-all.js",
+    "start:store": "node store-app/server.js",
+    "start:driver": "node driver-app/server.js",
+    "start:broker": "node broker-app/server.js",
+    "migrate": "node shared/scripts/migrate.js",
+    "seed": "node shared/scripts/seed.js"
+  },
+  "dependencies": {
+    "@fastify/cors": "^9.0.0",
+    "@fastify/jwt": "^8.0.0",
+    "argon2": "^0.31.0",
+    "better-sqlite3": "^11.0.0",
+    "fastify": "^4.29.1",
+    "leaflet": "^1.9.4",
+    "nanoid": "^5.0.0"
+  }
+}

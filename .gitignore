@@ -1,0 +1,13 @@
+node_modules/
+# runtime data: database, uploaded photos, backups
+data/*.db
+data/*.db-*
+data/uploads/
+data/backups/
+# secrets and certificates
+.env
+certs/
+# editor leftovers
+*.swp
+*.swo
+backend/
