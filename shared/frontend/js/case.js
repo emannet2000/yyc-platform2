@@ -38,7 +38,7 @@ function actionForm(s,a,ctx){
     const all=ctx.drivers||[],fit=all.filter(d=>d.fits),other=all.filter(d=>!d.fits);
     const why=other.length?`<details style="margin-top:8px"><summary class="muted">${other.length} driver(s) can't take this load</summary>
       ${other.map(d=>`<div class="activity"><b>${E(d.name)}</b><small class="muted">${E(d.fitProblem)}</small></div>`).join('')}</details>`:'';
-    if(!fit.length)return open+`<p class="muted">No approved driver's truck fits this load (${E(s.type)}, ${s.kg} kg, ${s.pallets} pallets).</p>${why}</form>`;
+    if(!fit.length)return open+`<p class="muted">No approved driver can take this load (${E(s.type)}, ${s.kg} kg, ${s.pallets} pallets${s.requested_date?' on '+E(s.requested_date):''}). The reasons are below.</p>${why}</form>`;
     return open+`<div class="field"><label for="driverId">Driver whose truck fits (${fit.length})</label><select id="driverId" name="driverId">${fit.map(d=>
       `<option value="${E(d.id)}">${E(d.name)}${d.score?.count?` ★${d.score.avg}`:''} · ${E(d.type||'')} · ${d.kg||0} kg · ${d.pallets||0} pallets${d.area?' · '+E(d.area):''}</option>`).join('')}</select></div>
       ${s.rate!=null?`<p class="muted">Driver will be offered ${money(s.rate)}.</p>`:''}${submit}${why}</form>`;
