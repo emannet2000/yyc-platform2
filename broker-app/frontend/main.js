@@ -11,7 +11,8 @@ startApp({
     {page:'schedule',icon:'clock',label:'Schedule'},
     {page:'alerts',icon:'bell',label:'Alerts'},
     {page:'issues',icon:'alert',label:'Issues'},
-    {page:'approvals',icon:'user',label:'Approvals'}
+    {page:'approvals',icon:'user',label:'Approvals'},
+    {page:'team',icon:'store',label:'Team'}
   ],
   loadView:page=>import(`./views/${page}.js`)
 });

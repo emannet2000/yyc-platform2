@@ -7,7 +7,7 @@ await createApp({
   port:3003,
   frontendDir:new URL('./frontend',import.meta.url).pathname,
   modules:{
-    auth:{},
+    auth:{allowTeam:true},
     shipments:{actions:['quote','requote','offer']},
     drivers:{},
     events:{},

@@ -132,3 +132,23 @@ window.__simulate=(shipmentId,e)=>run(e,async()=>{
 
 /** Driver app: start or stop sharing the phone's location. */
 window.__gps=on=>on?gps.start():gps.stop();
+
+window.__changePassword=e=>run(e,async()=>{
+  const {current,next}=formData(e);
+  const {token,actor}=await api.auth.changePassword({current,next});
+  session.set(actor,token);    // this device stays signed in with a fresh token
+  e.target.reset();
+  toast('Password changed. Other devices are signed out.');
+});
+
+window.__addBroker=e=>run(e,async()=>{
+  const f=formData(e);
+  await api.team.add(f);
+  toast(`${f.email} added. Give them the password; they should change it after signing in.`);
+  await refresh();
+});
+window.__setBrokerActive=(id,on)=>run(null,async()=>{
+  await (on?api.team.enable(id):api.team.disable(id));
+  toast(on?'Account enabled':'Account disabled. They are signed out.');
+  await refresh();
+});

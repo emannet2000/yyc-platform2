@@ -1,0 +1,15 @@
+# systemd service: keeps the three apps running and restarts them after a crash or reboot.
+#   sudo cp deploy/yyc.service /etc/systemd/system/ && sudo systemctl enable --now yyc
+[Unit]
+Description=YYC Brokers (store, driver, broker apps)
+After=network.target
+
+[Service]
+WorkingDirectory=/opt/yyc-platform
+ExecStart=/usr/bin/node scripts/start-all.js
+Restart=always
+User=yyc
+Environment=NODE_ENV=production
+
+[Install]
+WantedBy=multi-user.target

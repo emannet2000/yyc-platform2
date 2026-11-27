@@ -8,10 +8,14 @@
     "start:driver": "node driver-app/server.js",
     "start:broker": "node broker-app/server.js",
     "migrate": "node shared/scripts/migrate.js",
-    "seed": "node shared/scripts/seed.js"
+    "seed": "node shared/scripts/seed.js",
+    "setup": "node shared/scripts/setup.js",
+    "create-broker": "node shared/scripts/create-broker.js",
+    "backup": "node shared/scripts/backup.js",
+    "restore": "node shared/scripts/restore.js",
+    "cert": "node shared/scripts/cert.js"
   },
   "dependencies": {
-    "@fastify/cors": "^9.0.0",
     "@fastify/jwt": "^8.0.0",
     "argon2": "^0.31.0",
     "better-sqlite3": "^11.0.0",

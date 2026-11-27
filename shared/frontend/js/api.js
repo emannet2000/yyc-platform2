@@ -1,5 +1,5 @@
 // One import for all backend modules. Each module's calls live in ./api/<module>.js
-import {auth} from './api/auth.js';
+import {auth,team} from './api/auth.js';
 import {shipments} from './api/shipments.js';
 import {drivers} from './api/drivers.js';
 import {events} from './api/events.js';
@@ -9,4 +9,4 @@ import {issues} from './api/issues.js';
 import {photos} from './api/photos.js';
 import {geo} from './api/geo.js';
 
-export const api={auth,shipments,drivers,events,tracking,demo,quotes,issues,photos,geo};
+export const api={auth,team,shipments,drivers,events,tracking,demo,quotes,issues,photos,geo};
