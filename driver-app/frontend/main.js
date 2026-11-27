@@ -15,3 +15,13 @@ startApp({
   ],
   loadView:page=>import(`./views/${page}.js`)
 });
+
+// Share location whenever the driver has a job in progress, whichever screen is open.
+import('/shared/js/api.js').then(async({api})=>{
+  const gps=await import('/shared/js/gps.js');
+  const check=async()=>{try{
+    const r=await api.shipments.search({status:'open',limit:20});
+    if(r.items.some(s=>['Assigned','In transit'].includes(s.status)))gps.start();
+  }catch{}};
+  setTimeout(check,1500);setInterval(check,120000);
+});

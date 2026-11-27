@@ -10,5 +10,6 @@ import {photos} from './api/photos.js';
 import {geo} from './api/geo.js';
 import {notifications} from './api/notifications.js';
 import {money,alerts} from './api/money.js';
+import {documents,pricing,stops} from './api/documents.js';
 
-export const api={auth,team,shipments,drivers,events,tracking,demo,quotes,issues,photos,geo,notifications,money,alerts,templates,availability,reports};
+export const api={auth,team,shipments,drivers,events,tracking,demo,quotes,issues,photos,geo,notifications,money,alerts,templates,availability,reports,documents,pricing,stops};

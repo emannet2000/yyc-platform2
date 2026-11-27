@@ -64,13 +64,15 @@ function shipmentMap(L,map,el,info,opts,cleanups,alive,every){
     }else if(t.plan&&!['Delivered','Cancelled'].includes(t.status)){
       parts.push(`Route ${km(t.plan.distance_m)} · about ${mins(t.plan.duration_s)} drive${t.plan.method==='road'?'':' (straight-line estimate)'}`);
     }
+    if(t.eta?.next)parts.unshift(`<b>Next stop ${t.eta.next.seq}</b> ${E(t.eta.next.address)} · ${mins(t.eta.next.duration_s)} (${clock(t.eta.next.arrive_at)})`);
     if(t.position){
       const age=Math.round((Date.now()-utc(t.position.recorded_at))/1000);
       parts.push(`Driver location ${ago(age)}${age>120?' · <b style="color:#b14932">signal lost</b>':''}${t.position.simulated?' · demo':''}`);
     }else if(['Assigned','In transit'].includes(t.status))parts.push("Waiting for the driver's phone to share location");
     if(t.status==='Delivered'&&t.trail.length)parts.push('Delivered · grey line shows the path driven');
     if(opts.navigate){
-      const to=t.status==='Assigned'?t.pickup:t.destination;
+      const next=(t.stops||[]).find(x=>!x.done&&x.lat!=null);
+      const to=t.status==='Assigned'?t.pickup:next||t.destination;
       if(to)parts.push(`<a href="https://www.google.com/maps/dir/?api=1&destination=${to.lat},${to.lng}" target="_blank" rel="noopener">Navigate →</a>`);
     }
     return parts.join(' · ');
@@ -83,6 +85,10 @@ function shipmentMap(L,map,el,info,opts,cleanups,alive,every){
     if(t.trail.length>1)L.polyline(t.trail,{color:t.status==='Delivered'?'#7a879b':'#397156',weight:4}).addTo(layers);
     if(t.eta?.remaining)L.polyline(t.eta.remaining,{color:'#c8a56b',weight:5,opacity:.9}).addTo(layers);
     if(t.pickup){L.marker([t.pickup.lat,t.pickup.lng],{icon:pin(L,'pin-p','P')}).bindTooltip('Pickup: '+E(t.pickup.label)).addTo(layers);bounds.push([t.pickup.lat,t.pickup.lng])}
+    for(const st of t.stops||[])if(st.lat!=null){
+      L.marker([st.lat,st.lng],{icon:pin(L,st.done?'pin-stop done':'pin-stop',String(st.seq))}).bindTooltip(`Stop ${st.seq}: ${E(st.address)}${st.done?' (done)':''}`).addTo(layers);
+      bounds.push([st.lat,st.lng]);
+    }
     if(t.destination){L.marker([t.destination.lat,t.destination.lng],{icon:pin(L,'pin-d','D')}).bindTooltip('Delivery: '+E(t.destination.label)).addTo(layers);bounds.push([t.destination.lat,t.destination.lng])}
     if(t.position){
       const fresh=(Date.now()-utc(t.position.recorded_at))/1000<=120;

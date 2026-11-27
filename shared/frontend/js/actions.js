@@ -38,9 +38,12 @@ async function openCase(id){
     api.shipments.get(id),api.quotes.forShipment(id),api.issues.forShipment(id),api.issues.reasons(),
     actor.role==='broker'?api.drivers.list(id):[],api.photos.forShipment(id)
   ]);
+  // Broker quoting: a suggested price from distance, load and past jobs
+  const suggestion=actor.role==='broker'&&(s.allowedActions||[]).some(a=>a==='quote'||a==='requote')
+    ?await api.pricing.suggest(id).catch(()=>null):null;
   if(seq!==openSeq)return;
   openId=id;
-  overlay().innerHTML=caseView(s,actor,{quotes,issues,reasons,drivers,photos});
+  overlay().innerHTML=caseView(s,actor,{quotes,issues,reasons,drivers,photos,suggestion});
 }
 
 /* Live: when someone else changes a delivery this user can see, tell them and refresh the screen —
@@ -74,6 +77,7 @@ window.__act=(id,action,e)=>{
       ?{priceCents:Math.round(Number(f.price)*100),rateCents:Math.round(Number(f.rate)*100),reason:f.reason}
       :{...f,...(photo?{photo}:{}),...(sig?{signature:{dataUrl:sig}}:{})};
     await api.shipments.action(id,action,payload);
+    if(action==='accept-job'||action==='pickup')gps.start();   // driver: share location from the moment the job is theirs
     toast(`${ACTION_LABELS[action]||action}: done`);
     if(action==='decline')openId=null; // the driver can no longer see a declined offer
     await refresh();
@@ -180,7 +184,7 @@ const prefill=(fields,from)=>{sessionStorage.setItem('yyc.prefill',JSON.stringif
 window.__bookAgain=id=>run(null,async()=>{
   const s=await api.shipments.get(id);
   prefill({pickup:s.pickup,destination:s.destination,goods:s.goods,pallets:s.pallets,kg:s.kg,type:s.type,window:s.window,unloading:s.unloading,notes:s.notes,
-    pickup_lat:s.pickup_lat,pickup_lng:s.pickup_lng,dest_lat:s.dest_lat,dest_lng:s.dest_lng},s.id);
+    pickup_lat:s.pickup_lat,pickup_lng:s.pickup_lng,dest_lat:s.dest_lat,dest_lng:s.dest_lng,stops:(s.stops||[]).map(x=>x.address)},s.id);
 });
 window.__useTemplate=id=>run(null,async()=>{
   const t=(await api.templates.list()).find(x=>x.id===id);
@@ -216,3 +220,32 @@ window.__toggleDay=(date,next)=>run(null,async()=>{
   await api.availability.set({date,available:next==='reset'?null:next==='on'});
   await mount();
 });
+
+/* Driver documents */
+const fileToDataUrl=f=>new Promise((ok,bad)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=()=>bad(new Error('Could not read the file'));r.readAsDataURL(f)});
+window.__uploadDoc=e=>run(e,async()=>{
+  const form=e.target,f=formData(e),file=form.querySelector('input[type=file]').files[0];
+  const kinds=await (await import('./api/client.js')).req('/documents/kinds');
+  const kind=Object.keys(kinds).find(k=>kinds[k]===f.kind)||f.kind;
+  const {compressImage}=await import('./photo.js');
+  const dataUrl=file.type==='application/pdf'?await fileToDataUrl(file):await compressImage(file,2000,.85);
+  await api.documents.upload({kind,number:f.number,expires_on:f.expires_on,file:{dataUrl}});
+  toast('Document uploaded. YYC will verify it.');await mount();
+});
+window.__viewDoc=id=>run(null,async()=>{
+  const w=window.open('','_blank');
+  try{const blob=await api.documents.file(id);w.location=URL.createObjectURL(blob)}catch(err){w.close();throw err}
+});
+window.__verifyDoc=id=>run(null,async()=>{await api.documents.verify(id);toast('Document verified');await mount()});
+
+/* Multi-stop: the driver completes a stop */
+window.__completeStop=(id,stopId,e)=>run(e,async()=>{
+  const {photo:_f,...f}=formData(e);
+  const photo=await photoFromForm(e.target,lastFix());
+  if(!photo)throw new Error('Take a photo of the goods left at this stop');
+  await api.stops.complete(id,stopId,{...f,photo});
+  toast('Stop completed');await refresh();
+});
+
+/* Price suggestion fills the quote form */
+window.__useSuggestion=(btn,price,rate)=>{const f=btn.closest('form');f.price.value=price;f.rate.value=rate;window.__margin(f)};

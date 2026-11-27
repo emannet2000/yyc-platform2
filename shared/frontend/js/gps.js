@@ -53,12 +53,23 @@ export function start(){
   if(!('geolocation' in navigator))return set('unsupported','This browser has no GPS access.');
   if(!window.isSecureContext)return set('insecure','Location needs a secure (https://) address.');
   set('waiting','Waiting for GPS…');
+  lockScreenOn();
   watchId=navigator.geolocation.watchPosition(p=>onPos(p),onErr,OPTS);
   // The watch only fires when the phone moves; ask again every 30 s so a parked truck still shows as live.
   heartbeat=setInterval(()=>navigator.geolocation.getCurrentPosition(p=>onPos(p,!lastSent||Date.now()-lastSent.at>25000),()=>{},OPTS),30000);
 }
 
+// A locked phone stops sending location from a web page, so keep the screen on while sharing (Wake Lock API).
+let wake=null;
+export const keepAwake={supported:'wakeLock' in navigator,get on(){return !!wake}};
+async function lockScreenOn(){
+  if(!keepAwake.supported||wake||document.visibilityState!=='visible'||watchId==null)return;
+  try{wake=await navigator.wakeLock.request('screen');wake.addEventListener('release',()=>{wake=null;subs.forEach(f=>f(status()))});subs.forEach(f=>f(status()))}catch{}
+}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')lockScreenOn()});
+
 export function stop(){
+  wake?.release().catch(()=>{});wake=null;
   if(watchId!=null)navigator.geolocation.clearWatch(watchId);
   clearInterval(heartbeat);clearTimeout(retryTimer);watchId=null;heartbeat=null;
   if(state!=='denied')set('off');

@@ -17,6 +17,8 @@ await createApp({
     notifications:{},
     money:{},
     drivers:{self:true},
-    ratings:{}
+    ratings:{},
+    stops:{allowComplete:true},
+    documents:{allowUpload:true}
   }
 });

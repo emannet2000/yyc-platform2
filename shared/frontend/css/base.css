@@ -55,3 +55,4 @@ input[type=file]{padding:9px;background:#f6f8fb}
 .chips{display:flex;gap:8px;flex-wrap:wrap}.chip{border:1px solid var(--line);background:#fff;border-radius:20px;padding:7px 12px;font-size:12px;font-weight:600}
 .daygrid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}.day{border:1px solid var(--line);border-radius:8px;padding:8px;text-align:center;background:#fff;font-size:12px}
 .day.off{background:#f3f4f6;color:#9aa6b6}.day.on{background:#eaf2ec;color:#2f6a4c}.day b{display:block;font-size:15px}.day.custom{outline:2px solid #c8a56b}
+.pin-stop{background:#c8a56b}.pin-stop.done{background:#9aa6b6}

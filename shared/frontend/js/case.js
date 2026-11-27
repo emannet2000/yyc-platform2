@@ -27,12 +27,37 @@ if(typeof window!=='undefined')window.__margin=form=>{
 const photoInput=(id,label,required=true,camera=true)=>`<div class="field"><label for="${id}">${label}</label>
   <input id="${id}" name="photo" type="file" accept="image/*" ${camera?'capture="environment"':''} ${required?'required':''}></div>`;
 
+function suggestionBox(g){
+  if(!g)return '';
+  if(!g.available)return `<p class="muted" style="font-size:12px">No price suggestion: ${E(g.reason)}</p>`;
+  return `<div class="notice" style="margin:4px 0 12px"><b>Suggested: ${money(g.price)} price · ${money(g.rate)} driver</b> (${g.margin}% margin)
+    <button type="button" class="textbtn" onclick="window.__useSuggestion(this,${g.price},${g.rate})">Use these</button>
+    <br>${g.km} km${g.method==='road'?'':' (estimate)'} · based on ${E(g.basis)}
+    <details><summary>How it's worked out</summary>${g.breakdown.map(b=>`${E(b.label)}: ${money(b.amount)}`).join('<br>')}</details></div>`;
+}
+
+function stopsCard(s,actor){
+  const st=s.stops||[];
+  if(!st.length)return '';
+  const canDo=actor.role==='driver'&&s.status==='In transit'&&s.driver_id===actor.id;
+  return `<div class="card"><h2>Stops (${st.filter(x=>x.completed_at).length} of ${st.length} done)</h2>
+    <p class="muted">Drop-offs on the way, before the final delivery to ${E(s.destination)}.</p>
+    ${st.map(x=>`<div class="activity" style="display:block"><div class="row between"><b>${x.seq}. ${E(x.address)}</b>
+      <span class="tag ${x.completed_at?'':'amber'}">${x.completed_at?'Done':'To do'}</span></div>
+      ${x.completed_at?`<small class="muted">Received by ${E(x.recipient)} · ${when(x.completed_at)}${x.note?' · '+E(x.note):''}</small>`:''}
+      ${canDo&&!x.completed_at?`<form style="margin-top:8px" onsubmit="window.__completeStop('${s.id}','${x.id}',event)">
+        <div class="grid2">${field('recipient','Received by','text','Name','',true).replace(/id="recipient"/,`id="recipient-${x.seq}"`).replace(/for="recipient"/,`for="recipient-${x.seq}"`)}
+          ${photoInput('photo-stop-'+x.seq,'Photo of the goods left here')}</div>
+        <button class="btn small">Complete stop ${x.seq}</button></form>`:''}</div>`).join('')}</div>`;
+}
+
 function actionForm(s,a,ctx){
   const submit=`<button class="btn small" style="margin-top:4px">${ACTION_LABELS[a]} →</button>`;
   const open=`<form class="card" style="margin:10px 0 0" onsubmit="window.__act('${s.id}','${a}',event)"><h3>${ACTION_LABELS[a]}</h3>`;
   if(a==='quote'||a==='requote') return open.replace('<form ','<form oninput="window.__margin(this)" ')+`<div class="grid2">
       ${field('price','Customer price (CAD)','number','450',s.price??'')}${field('rate','Driver rate (CAD)','number','320',s.rate??'')}</div>
       <p class="margin-line">${marginText(s.price,s.rate)}</p>
+      ${suggestionBox(ctx.suggestion)}
       ${a==='requote'?field('reason','Reason for change','text','e.g. Fuel discount','',false):''}${submit}</form>`;
   if(a==='offer'){
     const all=ctx.drivers||[],fit=all.filter(d=>d.fits),other=all.filter(d=>!d.fits);
@@ -110,6 +135,7 @@ export function caseView(s,actor,ctx={}){
       <button class="close" onclick="window.__close()" aria-label="Close">×</button></div>
     <div class="row between" style="margin-top:16px"><span>${E(s.customer||'')}</span>${badge(s.status)}</div>
     <div class="card"><h2>${E(s.goods)}</h2><p class="muted">${E(s.pickup)} → ${E(s.destination)}</p>
+      ${(s.stops||[]).length?`<p class="muted">+ ${s.stops.length} stop(s) on the way: ${s.stops.map(x=>E(x.address)).join(' → ')}</p>`:''}
       <p class="muted">${s.pallets} pallets · ${s.kg} kg · ${E(s.type||'')}${s.requested_date?' · '+E(s.requested_date):''}${s.window?' · '+E(s.window):''}</p>
       ${s.price!=null?`<p>Customer price: <b>${money(s.price)}</b></p>`:''}${s.rate!=null?`<p>Driver rate: <b>${money(s.rate)}</b></p>`:''}${s.price!=null&&s.rate!=null?`<p>${marginText(s.price,s.rate)}</p>`:''}
       ${s.recipient?`<p>Delivered to <b>${E(s.recipient)}</b> · ${E(s.pod)}</p>`:''}</div>
@@ -124,6 +150,7 @@ export function caseView(s,actor,ctx={}){
       ${forms.map(a=>actionForm(s,a,ctx)).join('')}
       ${actions.length?'':'<p class="muted">Nothing for you to do right now.</p>'}
       ${actor.role==='store'?`<button class="btn small light" style="margin-top:12px" onclick="window.__bookAgain('${s.id}')">Book again ↻</button>`:''}</div>
+    ${stopsCard(s,actor)}
     ${ratingCard(s,actor)}
     ${photosCard(s,ctx.photos||[])}
     ${quotesCard(ctx.quotes)}

@@ -19,6 +19,7 @@ await createApp({
     money:{},
     public:{},
     templates:{},
-    ratings:{allowRate:true}
+    ratings:{allowRate:true},
+    stops:{}
   }
 });

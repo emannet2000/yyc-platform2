@@ -27,6 +27,9 @@ export async function render({actor}){
     <h3>Route</h3>
     <div class="grid2">${field('pickup','Pickup address','text','Warehouse street, city',v('pickup'))}${field('destination','Delivery address','text','Street, city',v('destination')||actor.address||'')}
       ${field('requested_date','Pickup date','date','',tomorrow)}${select('timeWindow','Delivery window',['09:00–12:00','13:00–16:00','Flexible'],v('window'))}</div>
+    <div class="field"><label for="stops">Extra stops on the way (optional, one address per line)</label>
+      <textarea id="stops" name="stops" rows="2" placeholder="e.g. 1st St SW, Calgary&#10;Airdrie Store 07">${E([].concat(p.stops||[]).join('\n'))}</textarea>
+      <small class="muted">The truck drops part of the load at each stop, in this order, then finishes at the delivery address.</small></div>
     ${['pickup_lat','pickup_lng','dest_lat','dest_lng'].map(n=>`<input type="hidden" name="${n}" value="${E(v(n))}">`).join('')}
     ${mapBox({picker:true,height:260})}
     <div style="height:18px"></div>

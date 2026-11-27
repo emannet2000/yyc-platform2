@@ -11,3 +11,11 @@ certs/
 *.swp
 *.swo
 backend/
+
+node_modules/
+.env
+.env.*
+!.env.example
+*.sqlite
+*.sqlite3
+*.db

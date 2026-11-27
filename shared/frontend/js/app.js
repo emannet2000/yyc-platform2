@@ -71,6 +71,8 @@ export function startApp(config){
   window.__mount=mount;
   window.addEventListener('hashchange',mount);
 
+  // Installable app + opens without signal (service worker; needs https or localhost).
+  if('serviceWorker' in navigator&&window.isSecureContext)navigator.serviceWorker.register('/sw.js').catch(()=>{});
   // Live updates run while someone is signed in.
   session.subscribe(st=>st.token?live.start():live.stop());
   session.load();
