@@ -1,5 +1,6 @@
 import {icon} from './icon.js';
 import {E} from './badge.js';
+import {bellButton} from './inbox.js';
 
 /** Page frame with the app's menu. `app` is the config passed to startApp() (nav, label). */
 export function shell(actor,page,body,app){
@@ -17,7 +18,7 @@ export function shell(actor,page,body,app){
     <main class="main">
       <header class="top">
         <span class="muted" style="font-size:11px">Workspace / <b>${TITLES[page]||page}</b></span>
-        <div class="row"><div class="avatar">${E(name.slice(0,2).toUpperCase())}</div>
+        <div class="row">${bellButton()}<div class="avatar">${E(name.slice(0,2).toUpperCase())}</div>
           <span class="accountname">${E(name)}</span>
           <span class="tag ${actor.role==='driver'?'amber':''}">${E(actor.role)}</span></div>
       </header>

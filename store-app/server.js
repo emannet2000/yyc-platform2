@@ -14,6 +14,9 @@ await createApp({
     tracking:{},
     photos:{},
     geo:{},
-    live:{}
+    live:{},
+    notifications:{},
+    money:{},
+    public:{}
   }
 });

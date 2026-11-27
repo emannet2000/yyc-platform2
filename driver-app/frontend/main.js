@@ -9,6 +9,7 @@ startApp({
     {page:'ontrip',icon:'truck',label:'On the road'},
     {page:'offers',icon:'box',label:'Job offers'},
     {page:'jobs',icon:'route',label:'My jobs'},
+    {page:'pay',icon:'money',label:'My pay'},
     {page:'profile',icon:'user',label:'My truck'}
   ],
   loadView:page=>import(`./views/${page}.js`)

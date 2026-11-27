@@ -1,7 +1,7 @@
 import {api} from '/shared/js/api.js';
 import {E} from '/shared/js/ui/badge.js';
 import {field} from '/shared/js/ui/field.js';
-import {passwordCard} from '/shared/js/ui/account.js';
+import {passwordCard,notifyCard} from '/shared/js/ui/account.js';
 export async function render({actor}){
   const people=await api.team.list();
   return `<div class="heading"><div><h1>YYC team.</h1><p>Broker accounts. Only brokers can add brokers.</p></div></div>
@@ -14,5 +14,6 @@ export async function render({actor}){
     ${field('phone','Mobile (for text alerts)','tel','','',false)}
     ${field('password','Temporary password (8+ characters)','text','')}
     <button class="btn">Add broker</button></form></div>
+  ${notifyCard(actor)}
   ${passwordCard()}`;
 }

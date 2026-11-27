@@ -5,6 +5,7 @@ import {mount} from './app.js';
 import {toast} from './ui/toast.js';
 import {caseView,NEEDS_INPUT,ACTION_LABELS} from './case.js';
 import {photoFromForm} from './photo.js';
+import {signatureFromForm} from './ui/signature.js';
 import {lastFix} from './gps.js';
 import * as gps from './gps.js';
 import * as live from './live.js';
@@ -51,7 +52,7 @@ document.addEventListener('change',touched,true);
 live.on('shipment',ev=>{
   const me=session.state.actor;
   if(!me||ev.actorId===me.id)return;            // our own actions already refreshed the screen
-  toast(`${ev.id}: ${ev.text}`);
+  // (the bell's notification shows the message; here we only refresh what's on screen)
   const busy=()=>Date.now()-dirtyAt<60000||document.activeElement?.matches?.('input,select,textarea');
   if(busy())return;
   clearTimeout(refreshTimer);
@@ -67,9 +68,11 @@ window.__act=(id,action,e)=>{
   return run(e,async()=>{
     const {photo:_file,...f}=e?formData(e):{};
     const photo=e?await photoFromForm(e.target,lastFix()):null;   // proof photo, stamped with where it was taken
+    const sig=e?signatureFromForm(e.target):undefined;
+    if(sig===null)throw new Error('Ask the receiver to sign in the box first');
     const payload=action==='quote'||action==='requote'
       ?{priceCents:Math.round(Number(f.price)*100),rateCents:Math.round(Number(f.rate)*100),reason:f.reason}
-      :{...f,...(photo?{photo}:{})};
+      :{...f,...(photo?{photo}:{}),...(sig?{signature:{dataUrl:sig}}:{})};
     await api.shipments.action(id,action,payload);
     toast(`${ACTION_LABELS[action]||action}: done`);
     if(action==='decline')openId=null; // the driver can no longer see a declined offer
@@ -152,3 +155,18 @@ window.__setBrokerActive=(id,on)=>run(null,async()=>{
   toast(on?'Account enabled':'Account disabled. They are signed out.');
   await refresh();
 });
+
+/** Copy the public tracking link (for the person receiving the goods). */
+window.__copyLink=(url)=>run(null,async()=>{
+  try{await navigator.clipboard.writeText(url);toast('Tracking link copied. Send it to whoever receives the goods.')}
+  catch{prompt('Copy this tracking link:',url)}
+});
+window.__saveNotify=e=>run(e,async()=>{
+  const f=new FormData(e.target);
+  await api.notifications.preferences({notify_email:f.has('notify_email'),notify_sms:f.has('notify_sms')});
+  if(f.get('phone')!=null)await api.auth.updateMe({phone:f.get('phone')});
+  const actor=await api.auth.me();session.set(actor,session.state.token);
+  toast('Notification settings saved');
+});
+import './money-ui.js';
+window.__checkAlerts=()=>run(null,async()=>{const r=await api.alerts.check();toast(`${r.open.length} open alert(s)`);await mount()});

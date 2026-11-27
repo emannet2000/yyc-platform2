@@ -5,3 +5,5 @@ export function badge(s){
   return `<span class="tag ${cls}">${E(s)}</span>`;
 }
 export const money=n=>n==null?'Pending quote':new Intl.NumberFormat('en-CA',{style:'currency',currency:'CAD',maximumFractionDigits:0}).format(n);
+/** Exact amount with cents, for invoices and payouts. */
+export const cents=n=>n==null?'—':new Intl.NumberFormat('en-CA',{style:'currency',currency:'CAD'}).format(n);

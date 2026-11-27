@@ -8,6 +8,8 @@ import * as live from './live.js';
 import './actions.js';
 import './ui/map.js';   // builds maps when they appear on the page
 import './photo.js';    // loads photos when they appear on the page
+import {refreshInbox} from './ui/inbox.js';
+import './ui/signature.js';
 
 let cfg=null;
 
@@ -22,6 +24,9 @@ export function currentPage(){
 
 export async function mount(){
   const actor=session.state.actor;
+  // Links in emails/texts look like #open=YYC-1042: show the home page with that delivery open.
+  const deep=/^#open=([\w-]+)$/.exec(location.hash);
+  if(deep){history.replaceState(null,'','#/');if(actor)setTimeout(()=>window.__open(deep[1]),0)}
   const root=document.querySelector('#root');
   if(!actor){root.innerHTML='';window.__auth({mode:'login'});return}
   const page=currentPage();
@@ -29,6 +34,7 @@ export async function mount(){
   try{
     const mod=await cfg.loadView(page);
     root.innerHTML=shell(actor,page,await mod.render({actor,page}),cfg);
+    refreshInbox();
   }catch(err){
     console.error(err);
     if(err.status===401||err.status===403){session.clear();return mount()}

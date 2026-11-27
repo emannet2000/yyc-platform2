@@ -16,6 +16,9 @@ await createApp({
     tracking:{allowFleet:true,allowDemo:true},
     photos:{},
     geo:{},
-    live:{}
+    live:{},
+    notifications:{},
+    money:{},
+    alerts:{worker:true}   // the every-minute late/signal checks run here only
   }
 });

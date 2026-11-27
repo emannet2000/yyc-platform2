@@ -2,6 +2,7 @@ import {badge,money,E} from './ui/badge.js';
 import {field,select} from './ui/field.js';
 import {icon} from './ui/icon.js';
 import {mapBox} from './ui/map.js';
+import {signaturePad} from './ui/signature.js';
 
 export const ACTION_LABELS={quote:'Send quote',requote:'Revise quote',accept:'Accept quote',cancel:'Cancel request',
   offer:'Offer to driver','accept-job':'Accept job',decline:'Decline',pickup:'Confirm pickup',deliver:'Record delivery'};
@@ -47,7 +48,8 @@ function actionForm(s,a,ctx){
       ${field('pickup_note','Note (optional)','text','e.g. 4 pallets, shrink-wrapped, no damage','',false)}${submit}</form>`;
   if(a==='deliver') return open+`<div class="grid2">${field('recipient','Received by','text','Name of person')}
       ${field('pod','Proof of delivery note','text','e.g. Signed, 4 pallets OK')}</div>
-      ${photoInput('photo-deliver','Photo of the goods at the destination')}${submit}</form>`;
+      ${photoInput('photo-deliver','Photo of the goods at the destination')}
+      ${signaturePad('signature')}${submit}</form>`;
   return '';
 }
 
@@ -59,7 +61,7 @@ function quotesCard(q){
   return `<div class="card"><h2>Quote history</h2>${q.current?line(q.current):''}${q.history.map(line).join('')}</div>`;
 }
 
-const KIND_LABEL={pickup:'Proof of pickup',delivery:'Proof of delivery',issue:'Problem photo',other:'Photo'};
+const KIND_LABEL={pickup:'Proof of pickup',delivery:'Proof of delivery',signature:'Receiver signature',issue:'Problem photo',other:'Photo',document:'Document'};
 
 function photosCard(s,photos){
   const fig=p=>`<figure><a href="#" target="_blank" rel="noopener" onclick="if(this.getAttribute('href')==='#')event.preventDefault()">
@@ -102,6 +104,9 @@ export function caseView(s,actor,ctx={}){
       ${s.price!=null?`<p>Customer price: <b>${money(s.price)}</b></p>`:''}${s.rate!=null?`<p>Driver rate: <b>${money(s.rate)}</b></p>`:''}${s.price!=null&&s.rate!=null?`<p>${marginText(s.price,s.rate)}</p>`:''}
       ${s.recipient?`<p>Delivered to <b>${E(s.recipient)}</b> · ${E(s.pod)}</p>`:''}</div>
     <div class="card"><h2>Map</h2>${mapBox({shipment:s.id,navigate:actor.role==='driver',height:260})}
+      ${s.track_url&&!['Cancelled'].includes(s.status)?`<div class="row wrap" style="margin-top:10px;gap:8px"><small class="muted">Tracking page for the receiver (no login):</small>
+        <button class="btn small light" onclick="window.__copyLink('${E(s.track_url)}')">Copy tracking link</button>
+        <a class="textbtn" href="${E(s.track_url)}" target="_blank" rel="noopener">Open ↗</a></div>`:''}
       ${actor.role==='broker'&&['Assigned','In transit'].includes(s.status)?`<button class="btn small light" style="margin-top:10px" onclick="window.__simulate('${s.id}',event)">Demo: move driver along route</button>`:''}</div>
     <div class="card"><h2>Next step</h2>
       ${simple.length?`<div class="row wrap" style="margin-top:12px">${simple.map(a=>

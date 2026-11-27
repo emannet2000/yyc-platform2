@@ -13,6 +13,8 @@ await createApp({
     issues:{},
     tracking:{allowReport:true},
     photos:{},
-    live:{}
+    live:{},
+    notifications:{},
+    money:{}
   }
 });

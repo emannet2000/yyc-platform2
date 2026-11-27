@@ -11,6 +11,7 @@ startApp({
     {page:'schedule',icon:'clock',label:'Schedule'},
     {page:'alerts',icon:'bell',label:'Alerts'},
     {page:'issues',icon:'alert',label:'Issues'},
+    {page:'money',icon:'money',label:'Money'},
     {page:'approvals',icon:'user',label:'Approvals'},
     {page:'team',icon:'store',label:'Team'}
   ],

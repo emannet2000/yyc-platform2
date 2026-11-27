@@ -1,0 +1,60 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>Delivery tracking · YYC Brokers</title>
+<link rel="stylesheet" href="/shared/vendor/leaflet/leaflet.css">
+<link rel="stylesheet" href="/shared/css/tokens.css"><link rel="stylesheet" href="/shared/css/base.css">
+<style>
+body{background:var(--bg)}main{max-width:760px;margin:0 auto;padding:28px 18px 60px}
+.brand{font-weight:800;letter-spacing:2px;font-size:12px;color:#1d3f68;margin-bottom:18px}
+.big{font-size:30px;font-weight:700;letter-spacing:-1px;margin:6px 0}
+.steps{display:flex;gap:6px;margin:18px 0}.steps div{flex:1;height:6px;border-radius:3px;background:#dfe5ec}.steps div.on{background:#397156}
+.stepnames{display:flex;justify-content:space-between;font-size:11px;color:var(--muted)}
+</style></head><body><main>
+<div class="brand">YYC BROKERS · DELIVERY TRACKING</div>
+<div id="app" class="card"><p class="muted">Loading…</p></div>
+<p class="muted" style="font-size:11px;margin-top:14px">This page updates by itself. Questions about your delivery? Contact the sender.</p>
+</main>
+<script type="module">
+import * as L from '/shared/vendor/leaflet/leaflet-src.esm.js';
+const token=location.pathname.split('/').pop();
+const E=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const clock=t=>new Date(t).toLocaleTimeString('en-CA',{hour:'numeric',minute:'2-digit'});
+const day=t=>new Date(t).toLocaleString('en-CA',{dateStyle:'medium',timeStyle:'short'});
+const utc=t=>t.replace(' ','T')+(/Z/.test(t)?'':'Z');
+const STEPS=['Assigned','In transit','Delivered'];
+let map,layers,fitted=false;
+const pin=(cls,html)=>L.divIcon({className:'pin '+cls,html,iconSize:[28,28],iconAnchor:[14,14]});
+async function load(){
+  const res=await fetch('/api/public/track/'+token);const d=await res.json().catch(()=>({}));
+  const app=document.querySelector('#app');
+  if(!res.ok){app.innerHTML=`<h2>${E(d.error||'Tracking link not found')}</h2>`;return false}
+  const step=Math.max(0,STEPS.indexOf(d.status));
+  const head=d.status==='Delivered'?`Delivered ${day(utc(d.arrived_at))}`
+    :d.eta?`Arriving around ${clock(d.eta.arrive_at)}`
+    :d.status==='In transit'?'On the way':d.status==='Assigned'?'Driver assigned, pickup soon':'Being arranged';
+  const sub=d.status==='Delivered'?(d.recipient?`Received by ${E(d.recipient)}`:'')
+    :d.eta?`${Math.max(1,Math.round(d.eta.duration_s/60))} min · ${(d.eta.distance_m/1000).toFixed(1)} km away${d.eta.to==='pickup'?' from pickup':''}${d.eta.stale?' · last known position':''}`
+    :(d.date?`Planned ${E(d.date)}${d.window?' · '+E(d.window):''}`:'');
+  if(!map){
+    app.innerHTML=`<div class="eyebrow muted">DELIVERY ${E(d.id)} FROM ${E(d.from).toUpperCase()}</div>
+      <div class="big" id="head"></div><div class="muted" id="sub"></div>
+      <div class="steps">${STEPS.map((_,i)=>`<div data-i="${i}"></div>`).join('')}</div>
+      <div class="stepnames"><span>Driver assigned</span><span>On the way</span><span>Delivered</span></div>
+      <p style="margin-top:16px">To: <b>${E(d.destination)}</b></p>
+      <div class="map" id="map" style="height:360px;margin-top:14px"></div>`;
+    map=L.map('map',{scrollWheelZoom:false}).setView([51.0447,-114.0719],10);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap contributors'}).addTo(map);
+    layers=L.layerGroup().addTo(map);
+  }
+  document.querySelector('#head').textContent=head;document.querySelector('#sub').innerHTML=sub;
+  document.querySelectorAll('.steps div').forEach(el=>el.classList.toggle('on',d.status!=='Ready to assign'&&+el.dataset.i<=step&&STEPS.includes(d.status)));
+  layers.clearLayers();const b=[];
+  if(d.remaining)L.polyline(d.remaining,{color:'#c8a56b',weight:5}).addTo(layers);
+  if(d.destinationPin){L.marker([d.destinationPin.lat,d.destinationPin.lng],{icon:pin('pin-d','D')}).addTo(layers);b.push([d.destinationPin.lat,d.destinationPin.lng])}
+  if(d.position){L.marker([d.position.lat,d.position.lng],{icon:pin('pin-truck'+(d.position.fresh?'':' stale'),'🚚'),zIndexOffset:1000}).addTo(layers);b.push([d.position.lat,d.position.lng])}
+  if(!fitted&&b.length){fitted=true;b.length>1?map.fitBounds(b,{padding:[30,30],maxZoom:14,animate:false}):map.setView(b[0],13,{animate:false})}
+  return d.status!=='Delivered';
+}
+const loop=async()=>{let again=true;try{again=await load()}catch{}if(again)setTimeout(loop,15000)};
+loop();
+</script></body></html>

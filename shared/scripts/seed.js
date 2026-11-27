@@ -24,6 +24,7 @@ async function seed(){
   pin.run(51.0447,-114.0719,51.1894,-114.4686,s2);   // Calgary → Cochrane
   db.prepare("UPDATE shipments SET picked_up_at=datetime('now','-30 minutes') WHERE id=?").run(s2);
   db.prepare('INSERT INTO tracking_snapshots(id,driver_id,shipment_id,lat,lng,accuracy_m,fresh,simulated) VALUES(?,?,?,?,?,?,1,1)').run(nanoid(),driverId,s2,51.0861,-114.2166,18);
+  db.prepare('UPDATE shipments SET track_token=lower(hex(randomblob(12))) WHERE track_token IS NULL').run();
   console.log('Seeded. Accounts (password: demopassword):');
   console.log('  store@example.com  · role=store');
   console.log('  driver@example.com · role=driver');

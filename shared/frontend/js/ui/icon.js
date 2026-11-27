@@ -9,6 +9,6 @@ const paths={
   bell:'M5 17h14l-2-3V9a5 5 0 0 0-10 0v5z M10 21h4',
   alert:'M12 3 2 21h20z M12 10v5 M12 18v.1',
   check:'m5 12 4 4 10-10',file:'M5 2h9l5 5v15H5z M14 2v6h5',clock:'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20 M12 6v6l4 3',
-  plus:'M12 4v16 M4 12h16',exit:'M9 3H3v18h6 M10 12h12 M17 7l5 5-5 5'
+  plus:'M12 4v16 M4 12h16',money:'M2 6h20v12H2z M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6 M5 9v.1 M19 15v.1',chart:'M3 3v18h18 M7 15l4-4 3 3 6-7',star:'m12 2 3 7 7 .6-5.3 4.7L18.3 22 12 18l-6.3 4 1.6-7.7L2 9.6 9 9z',calendar:'M3 5h18v16H3z M3 10h18 M8 3v4 M16 3v4',doc:'M5 2h9l5 5v15H5z M14 2v6h5 M8 13h8 M8 17h6',exit:'M9 3H3v18h6 M10 12h12 M17 7l5 5-5 5'
 };
 export function icon(n){return `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[n]||paths.box}"/></svg>`}

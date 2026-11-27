@@ -10,6 +10,7 @@ startApp({
     {page:'shipments',icon:'box',label:'My deliveries'},
     {page:'tracking',icon:'route',label:'Track delivery'},
     {page:'booking',icon:'plus',label:'New delivery'},
+    {page:'invoices',icon:'money',label:'Invoices'},
     {page:'profile',icon:'store',label:'My store'}
   ],
   loadView:page=>import(`./views/${page}.js`)

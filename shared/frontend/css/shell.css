@@ -22,3 +22,14 @@
 .side .brandlogo,.sidebottom{display:none}.side nav{margin:0;display:flex;height:100%;width:100%;justify-content:space-around}
 .side nav button{margin:0;border:0!important;padding:8px!important;display:flex;flex-direction:column;gap:4px;width:auto;font-size:9px}
 .main{margin:0;width:100%;padding:0 16px 90px}}
+.bell{position:relative;border:1px solid var(--line);background:#fff;border-radius:50%;width:36px;height:36px;font-size:15px}
+.bell .count{position:absolute;top:-5px;right:-6px;background:#b14932;color:#fff;font-size:10px;font-weight:700;border-radius:9px;padding:1px 5px;min-width:18px}
+.inbox{position:fixed;top:70px;right:24px;width:360px;max-width:calc(100vw - 24px);max-height:70vh;overflow:auto;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 40px #0003;padding:16px;z-index:40}
+.inbox .note{display:block;width:100%;text-align:left;border:0;border-top:1px solid #eef1f5;background:none;padding:10px 4px}
+.inbox .note b{display:block;font-size:12px}.inbox .note span{display:block;font-size:12px;color:#4b5a6c;margin:2px 0}
+.inbox .note.unread b::before{content:'● ';color:#b14932}
+.sigwrap{position:relative;border:1px dashed #b9c5d4;border-radius:10px;background:#fff}
+.sigpad{width:100%;height:150px;display:block;touch-action:none;cursor:crosshair}
+.sigwrap .textbtn{position:absolute;top:4px;right:4px}
+@media(max-width:760px){.side nav{overflow-x:auto;justify-content:flex-start}.side nav button{min-width:64px}}
+@media print{.side,.top,.noprint{display:none!important}.main{margin:0;width:100%;padding:0}}

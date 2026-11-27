@@ -8,5 +8,7 @@ import {quotes} from './api/quotes.js';
 import {issues} from './api/issues.js';
 import {photos} from './api/photos.js';
 import {geo} from './api/geo.js';
+import {notifications} from './api/notifications.js';
+import {money,alerts} from './api/money.js';
 
-export const api={auth,team,shipments,drivers,events,tracking,demo,quotes,issues,photos,geo};
+export const api={auth,team,shipments,drivers,events,tracking,demo,quotes,issues,photos,geo,notifications,money,alerts};
