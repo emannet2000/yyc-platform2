@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: yyc-platform2
+    runtime: docker
+    plan: starter
+    healthCheckPath: /healthz
+    disk:
+      name: yyc-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: STORE_JWT_SECRET
+        generateValue: true
+      - key: DRIVER_JWT_SECRET
+        generateValue: true
+      - key: BROKER_JWT_SECRET
+        generateValue: true
+      - key: DRIVER_PUBLIC_URL
+        sync: false
+      - key: BROKER_PUBLIC_URL
+        sync: false

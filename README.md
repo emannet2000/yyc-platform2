@@ -93,3 +93,34 @@ each other's services, never each other's routes. Each app's `server.js` picks w
 | `photos` — proof photos | ✓ | ✓ | ✓ |
 | `geo` — address search | ✓ | — | ✓ |
 | `live` — live updates | ✓ | ✓ | ✓ |
+
+## Deploy on Render with Docker
+
+Create a Render Blueprint from this repository and select the branch containing
+`render.yaml`. It provisions one paid Docker web service with a 1 GB persistent
+disk. All three apps share `/var/data/yyc.db` and `/var/data/uploads`.
+
+- Supply two HTTPS origins for `DRIVER_PUBLIC_URL` and `BROKER_PUBLIC_URL`, such as
+  `https://driver.yourdomain.com` and `https://broker.yourdomain.com`. Add both
+  hostnames to the **same** Render service under **Custom Domains**, then follow
+  Render's DNS instructions.
+- Open the service's `onrender.com` URL for the store app. To use a custom store
+  hostname, add it to the same service and set `STORE_PUBLIC_URL` to that origin.
+- In the Render Shell, run `npm run create-broker -- you@example.com "Your Name"`
+  to create the initial broker. Migrations run automatically at startup.
+- Open the driver HTTPS URL on a phone and allow location access while testing an
+  assigned or in-transit shipment.
+
+To test the image locally:
+
+```sh
+docker build -t yyc-platform2 .
+docker run --rm --name yyc-platform2 -p 10000:10000 \
+  --env-file .env -v yyc-data:/var/data yyc-platform2
+```
+
+For this local Docker test, use development settings or provide three JWT secrets
+of at least 32 characters. Set each role's public URL to
+`http://<role>.localhost:10000` in the local environment. Keep
+`HTTPS_KEY` and `HTTPS_CERT` empty for this container. Render terminates HTTPS
+before forwarding traffic to it.

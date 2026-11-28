@@ -1,0 +1,12 @@
+.git
+node_modules
+.env
+.env.*
+!.env.example
+data/
+certs/
+*.sqlite*
+*.db*
+*.swp
+*.swo
+/backend/

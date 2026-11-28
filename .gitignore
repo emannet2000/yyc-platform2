@@ -10,7 +10,7 @@ certs/
 # editor leftovers
 *.swp
 *.swo
-backend/
+/backend/
 
 node_modules/
 .env
