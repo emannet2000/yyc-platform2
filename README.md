@@ -32,7 +32,8 @@ Demo accounts (password `demopassword`): `store@example.com`, `driver@example.co
 Environment variables: `DB_PATH` (default `data/yyc.db`), `PORT` (overrides an app's port),
 `STORE_JWT_SECRET` / `DRIVER_JWT_SECRET` / `BROKER_JWT_SECRET` (set these for anything beyond local dev),
 `UPLOAD_DIR` (photos, default `data/uploads`), `GEOCODER_URL` / `ROUTER_URL` (map services, default OpenStreetMap
-Nominatim + OSRM), `GEO_OFFLINE=1` (no outside map calls: straight-line routes, ETA at 50 km/h).
+Nominatim + OSRM), `GEO_OFFLINE=1` (no outside map calls: straight-line routes, ETA at 50 km/h),
+`TILE_URL` / `TILE_ATTRIBUTION` / `TILE_MAX_ZOOM` (map tiles; default OpenStreetMap — see the maps note below).
 
 ## Maps, GPS, ETA and photos
 
@@ -50,6 +51,10 @@ Nominatim + OSRM), `GEO_OFFLINE=1` (no outside map calls: straight-line routes, 
 - **Maps**: Leaflet + OpenStreetMap tiles, in the shipment drawer (all apps), the store's Track page, the driver's
   On the road page (with Navigate → Google Maps), the broker's Live dispatch (fleet), and the booking form
   (address pins the store can drag). For heavy production use, switch the tile/geocoder/router to a paid provider.
+  OpenStreetMap's volunteer tile servers only allow light use and **block apps that send no referer** (the app
+  previously did, via `Referrer-Policy: same-origin` — now `strict-origin-when-cross-origin`). If tiles still show
+  "Access blocked", set `TILE_URL` to a provider you're allowed to use; the server passes it to the browser at
+  `/api/map-config`.
 - **Photos**: proof of pickup and proof of delivery are required photos, plus optional problem photos and extra
   photos. They're shrunk in the browser, stamped with the GPS position, stored under `data/uploads/`, and only
   served to signed-in users who can see that delivery (`GET /api/photos/:id`).

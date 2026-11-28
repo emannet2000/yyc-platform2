@@ -6,12 +6,23 @@ import {api} from '../api.js';
 import * as live from '../live.js';
 import {E} from './badge.js';
 
-// OpenStreetMap's tile server is fine for small use; for heavy production use, switch to a paid tile provider here.
+// Tile provider. The server's /api/map-config supplies TILE_URL / TILE_ATTRIBUTION / TILE_MAX_ZOOM
+// from .env; these are the fallbacks. OpenStreetMap's volunteer tiles are for light use only and
+// block apps that don't send a referer, so set TILE_URL to a paid or self-hosted provider in production.
 const TILES='https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 const ATTRIBUTION='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
 const CALGARY=[51.0447,-114.0719];
 let leaflet=null;
 const loadLeaflet=()=>leaflet??=import('/shared/vendor/leaflet/leaflet-src.esm.js');
+let tileConfig=null;
+async function loadTileConfig(){
+  if(tileConfig)return tileConfig;
+  try{
+    const r=await fetch('/api/map-config',{headers:{accept:'application/json'}});
+    tileConfig=r.ok?await r.json():{};
+  }catch{tileConfig={}}
+  return tileConfig;
+}
 
 export function mapBox(opts){
   return `<div class="mapwrap"><div class="map" style="height:${opts.height||280}px" data-map="${E(JSON.stringify(opts))}"></div>
@@ -36,8 +47,9 @@ async function hydrate(el){
   const info=el.parentNode.querySelector('.mapinfo');
   let L;
   try{L=await loadLeaflet()}catch{info.textContent='Map could not be loaded.';return}
+  const tc=await loadTileConfig();
   const map=L.map(el,{scrollWheelZoom:false,zoomControl:true}).setView(CALGARY,10);
-  L.tileLayer(TILES,{maxZoom:19,attribution:ATTRIBUTION}).addTo(map);
+  L.tileLayer(tc.tiles||TILES,{maxZoom:tc.maxZoom||19,attribution:tc.attribution||ATTRIBUTION}).addTo(map);
   setTimeout(()=>{if(el.isConnected)map.invalidateSize()},50);
   const cleanups=[];
   // When the page or drawer is re-rendered the element goes away: stop listening and free the map.
