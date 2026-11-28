@@ -1,0 +1,33 @@
+services:
+  yyc:
+    build: .
+    init: true
+    user: "${YYC_UID:-1000}:${YYC_GID:-1000}"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      NODE_ENV: development
+      PORT: "10000"
+      TRUST_PROXY: "0"
+      HTTPS_CERT: ""
+      HTTPS_KEY: ""
+      STORE_PUBLIC_URL: "http://store.localhost:${YYC_PORT:-10000}"
+      DRIVER_PUBLIC_URL: "http://driver.localhost:${YYC_PORT:-10000}"
+      BROKER_PUBLIC_URL: "http://broker.localhost:${YYC_PORT:-10000}"
+      DB_PATH: /var/data/yyc.db
+      UPLOAD_DIR: /var/data/uploads
+      BACKUP_DIR: /var/data/backups
+    ports:
+      - "127.0.0.1:${YYC_PORT:-10000}:10000"
+    volumes:
+      - type: bind
+        source: ./data
+        target: /var/data
+        bind:
+          create_host_path: false
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:10000/healthz').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 5

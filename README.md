@@ -111,16 +111,31 @@ disk. All three apps share `/var/data/yyc.db` and `/var/data/uploads`.
 - Open the driver HTTPS URL on a phone and allow location access while testing an
   assigned or in-transit shipment.
 
-To test the image locally:
+## Run locally with Docker Compose
+
+Use Docker Compose 2.24 or newer. Stop any YYC processes currently using your
+local database before starting the container. Run these commands from the
+project directory:
 
 ```sh
-docker build -t yyc-platform2 .
-docker run --rm --name yyc-platform2 -p 10000:10000 \
-  --env-file .env -v yyc-data:/var/data yyc-platform2
+mkdir -p data
+export YYC_UID="$(id -u)" YYC_GID="$(id -g)"
+docker compose up -d --build
+docker compose ps
 ```
 
-For this local Docker test, use development settings or provide three JWT secrets
-of at least 32 characters. Set each role's public URL to
-`http://<role>.localhost:10000` in the local environment. Keep
-`HTTPS_KEY` and `HTTPS_CERT` empty for this container. Render terminates HTTPS
-before forwarding traffic to it.
+| App | Local URL |
+|---|---|
+| Store | http://store.localhost:10000 |
+| Driver | http://driver.localhost:10000 |
+| Broker | http://broker.localhost:10000 |
+
+The container uses the existing `data/yyc.db`, `data/uploads/`, and
+`data/backups/`. Startup applies pending migrations. For an empty demo database,
+run `docker compose exec yyc npm run seed` after the service is healthy.
+An existing `.env` is optional. Compose supplies the local ports, URLs and
+storage paths. Set `YYC_PORT` if port 10000 is in use.
+
+Use `docker compose logs -f yyc` to view logs and `docker compose down`
+to stop the stack. The local URLs work on the computer running Docker.
+Use the Render HTTPS Driver URL for GPS tests from a separate phone.
