@@ -11,6 +11,7 @@ import {nanoid} from 'nanoid';
 import {db} from '../../db/index.js';
 import {trackShipment} from '../tracking/service.js';
 import {notify,notifyBrokers} from '../notifications/service.js';
+import {notifyReceiver} from '../notifications/receiver.js';
 import {ms,windowEnd} from '../../time.js';
 
 const MIN=60e3;
@@ -58,8 +59,10 @@ export async function checkAll(){
     if(t.eta)arrive=ms(t.eta.arrive_at)+(t.eta.to==='pickup'&&t.plan?t.plan.duration_s*1000:0);
     if(end&&arrive){
       const late=arrive>end;
-      if(late&&raise({shipmentId:s.id,kind:'late',message:`${s.id} is expected at ${clock(arrive)}, after its window ends at ${clock(end)}.`}))
+      if(late&&raise({shipmentId:s.id,kind:'late',message:`${s.id} is expected at ${clock(arrive)}, after its window ends at ${clock(end)}.`})){
         notify([s.store_id],{kind:'late',title:`${s.id} may arrive late`,body:`New estimate ${clock(arrive)} (window ends ${clock(end)}). YYC is on it.`,shipmentId:s.id,sms:true});
+        notifyReceiver(s,'late',{eta:clock(arrive),windowEnd:clock(end)});
+      }
       if(!late)clear(s.id,null,'late');
     }
     // Tell the store once when the truck is about 15 minutes away (kept as a cleared-on-delivery marker).
@@ -67,6 +70,7 @@ export async function checkAll(){
       raise({shipmentId:s.id,kind:'arriving',message:`${s.id} is about ${Math.max(1,Math.round(t.eta.duration_s/60))} min away.`,notifyTeam:false});
       notify([s.store_id],{kind:'arriving',title:`${s.id} arrives in about ${Math.max(1,Math.round(t.eta.duration_s/60))} min`,
         body:`Your delivery to ${s.destination} is nearly there (around ${clock(ms(t.eta.arrive_at))}). Please have someone ready to receive it.`,shipmentId:s.id,sms:true});
+      notifyReceiver(s,'arriving',{minutes:Math.max(1,Math.round(t.eta.duration_s/60))});
     }
   }
   // Finished or cancelled deliveries have nothing left to alert about.

@@ -20,6 +20,7 @@ await createApp({
     public:{},
     templates:{},
     ratings:{allowRate:true},
-    stops:{}
+    stops:{},
+    receipts:{}
   }
 });

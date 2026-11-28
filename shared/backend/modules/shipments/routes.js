@@ -5,6 +5,7 @@ import {ACTIONS} from './policy.js';
 import {listEvents} from '../events/service.js';
 import {currentActor} from '../auth/service.js';
 import {send} from '../http.js';
+import {receiverNotices} from '../notifications/receiver.js';
 
 /** opts.actions: which workflow actions this app exposes. opts.allowCreate: whether new requests can be made here. */
 export default async function shipmentRoutes(app,{actions=ACTIONS,allowCreate=false}){
@@ -16,7 +17,8 @@ export default async function shipmentRoutes(app,{actions=ACTIONS,allowCreate=fa
   app.get('/shipments/:id',auth,(req,reply)=>send(reply,()=>{
     const actor=currentActor(req);
     const s=findVisible(actor,req.params.id);
-    return {...serialize(s,actor),events:listEvents(s.id),rating:ratingFor(s.id),stops:stopsOf(s.id)};
+    return {...serialize(s,actor),events:listEvents(s.id),rating:ratingFor(s.id),stops:stopsOf(s.id),
+      receiver_notices:actor.role==='driver'?[]:receiverNotices(s.id)};
   }));
 
   if(allowCreate)

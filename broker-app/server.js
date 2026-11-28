@@ -24,6 +24,7 @@ await createApp({
     reports:{},
     stops:{},
     pricing:{},
-    documents:{allowVerify:true}   // the every-minute late/signal checks run here only
+    documents:{allowVerify:true},  // the every-minute late/signal checks run here only
+    receipts:{weeklyEmails:true}   // emails drivers their weekly pay statement (here only, so once)
   }
 });

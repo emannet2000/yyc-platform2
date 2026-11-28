@@ -5,13 +5,15 @@ import {db} from '../../db/index.js';
 import {fail} from '../http.js';
 import {PUBLIC_URL} from '../../config.js';
 import {sendEmail,sendSms,emailConfigured,smsConfigured} from './channels.js';
+import {buildReceipt} from '../receipts/service.js';
 
 const money=c=>c==null?'':'$'+(c/100).toLocaleString('en-CA',{minimumFractionDigits:0,maximumFractionDigits:2});
 const brokers=()=>db.prepare("SELECT id FROM users WHERE role='broker' AND disabled=0").all().map(u=>u.id);
 export const trackUrl=s=>`${PUBLIC_URL.store}/t/${s.track_token}`;
 
-/** Notify people. `to` = user ids. Texts are only sent for kinds marked urgent (sms:true) to keep them useful. */
-export function notify(to,{kind,title,body,shipmentId=null,sms=false}){
+/** Notify people. `to` = user ids. Texts are only sent for kinds marked urgent (sms:true) to keep them useful.
+ *  attach: optional async (user) => email attachments for that person (built only when an email is actually sent). */
+export function notify(to,{kind,title,body,shipmentId=null,sms=false,attach=null}){
   const ids=[...new Set(to.filter(Boolean))];
   const insert=db.prepare('INSERT INTO notifications(id,user_id,shipment_id,kind,title,body,link) VALUES(?,?,?,?,?,?,?)');
   const rows=ids.map(uid=>{
@@ -22,13 +24,14 @@ export function notify(to,{kind,title,body,shipmentId=null,sms=false}){
     return {id,u,link};
   }).filter(Boolean);
   // Send outside the request, so a slow mail server never slows the app down.
-  setImmediate(()=>rows.forEach(r=>deliver(r,{title,body,sms})));
+  setImmediate(()=>rows.forEach(r=>deliver(r,{title,body,sms,attach})));
 }
 
-async function deliver({id,u,link},{title,body,sms}){
+async function deliver({id,u,link},{title,body,sms,attach}){
   const set=(col,v)=>db.prepare(`UPDATE notifications SET ${col}=? WHERE id=?`).run(String(v).slice(0,200),id);
   if(!u.notify_email)set('email_status','off');
-  else try{set('email_status',await sendEmail(u.email,title,`${body}\n\nOpen: ${link}\n\n— YYC Brokers`))}catch(e){set('email_status','failed: '+e.message)}
+  else if(!emailConfigured)set('email_status','not configured');
+  else try{set('email_status',await sendEmail(u.email,title,`${body}\n\nOpen: ${link}\n\n— YYC Brokers`,attach?await attach(u):undefined))}catch(e){set('email_status','failed: '+e.message)}
   if(!sms)return;
   if(!u.notify_sms)set('sms_status','off');
   else try{set('sms_status',await sendSms(u.phone,`YYC: ${title}. ${body}`))}catch(e){set('sms_status','failed: '+e.message)}
@@ -67,7 +70,8 @@ export function onShipmentAction(action,s,actor,extra={}){
     'accept-job':[[...B,store],{kind:'assigned',title:`Driver assigned to ${id}`,body:`${actor.name} will pick up your delivery. Follow it live: ${trackUrl(s)}`}],
     decline:[B,{kind:'declined',title:`${actor.name} declined ${id}`,body:'Offer it to another driver.',sms:true}],
     pickup:[[store],{kind:'pickup',title:`${id} picked up`,body:`Your goods are on the way to ${s.destination}. Track live: ${trackUrl(s)}`}],
-    deliver:[[store,...B],{kind:'delivered',title:`${id} delivered`,body:`Received by ${s.recipient}. Photos and signature are in the app.${extra.invoice?` Invoice ${extra.invoice} issued.`:''}`}]
+    deliver:[[store,...B],{kind:'delivered',title:`${id} delivered`,body:`Received by ${s.recipient}. The delivery receipt (photos, signature, times and GPS) is attached and in the app.${extra.invoice?` Invoice ${extra.invoice} issued.`:''}`,
+      attach:async u=>u.role==='store'?[{filename:`${id}-receipt.pdf`,content:await buildReceipt(id),contentType:'application/pdf'}]:null}]
   }[action];
   if(T)notify(T[0],{...T[1],shipmentId:id});
 }

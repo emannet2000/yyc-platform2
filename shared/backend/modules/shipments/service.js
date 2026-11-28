@@ -10,6 +10,7 @@ import {onShipmentAction,trackUrl} from '../notifications/service.js';
 import {billDelivery} from '../money/service.js';
 import {addStops,openStops} from '../stops/service.js';
 import {docProblem} from '../documents/service.js';
+import {receiverFields,notifyReceiver} from '../notifications/receiver.js';
 import crypto from 'node:crypto';
 
 const SELECT=`SELECT s.*,u.name AS store_name FROM shipments s JOIN users u ON u.id=s.store_id`;
@@ -88,14 +89,16 @@ export function createShipment(actor,b={}){
   // Pins the store placed on the map win over looking the address up.
   const pin=(lat,lng)=>isPoint({lat:Number(lat),lng:Number(lng)})&&lat!==''&&lng!==''?[Number(lat),Number(lng)]:[null,null];
   const [plat,plng]=pin(b.pickup_lat,b.pickup_lng),[dlat,dlng]=pin(b.dest_lat,b.dest_lng);
+  const rc=receiverFields(b);
   let id;
   db.transaction(()=>{
     id=nextId();
     db.prepare(`INSERT INTO shipments(id,store_id,status,pickup,destination,goods,pallets,kg,type,requested_date,window,unloading,notes,
-        pickup_lat,pickup_lng,dest_lat,dest_lng)
-      VALUES(?,?,'Awaiting quote',?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+        pickup_lat,pickup_lng,dest_lat,dest_lng,receiver_name,receiver_phone,receiver_email)
+      VALUES(?,?,'Awaiting quote',?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
       .run(id,actor.id,b.pickup.trim(),b.destination.trim(),b.goods.trim(),pallets,kg,b.type||'Box truck',
-        b.requested_date||null,b.window||null,b.unloading||null,b.notes||null,plat,plng,dlat,dlng);
+        b.requested_date||null,b.window||null,b.unloading||null,b.notes||null,plat,plng,dlat,dlng,
+        rc.receiver_name,rc.receiver_phone,rc.receiver_email);
     db.prepare('UPDATE shipments SET track_token=? WHERE id=?').run(crypto.randomBytes(12).toString('hex'),id);
     if(b.stops)addStops(id,b.stops);
     recordEvent(id,'Delivery request received',actor);
@@ -151,5 +154,6 @@ export function transition(actor,id,action,payload={}){
   })();
   const saved=getRaw(s.id);
   onShipmentAction(action,{...saved,offered_to:saved.offered_to||s.offered_to},actor,{invoice});   // emails/texts/inbox
+  if(action==='pickup')notifyReceiver(saved,'on-the-way');           // the person at the destination gets the tracking link
   return serialize(saved,actor);
 }

@@ -13,7 +13,7 @@ function gpsBox(st){
   const btn=['off','denied','nojob'].includes(st.state)
     ?`<button class="btn small" onclick="window.__gps(true)">Share my location</button>`
     :`<button class="btn small light" onclick="window.__gps(false)">Stop</button>`;
-  const awake=gps.keepAwake.on?' · screen stays on while you drive':gps.keepAwake.supported?'':' · keep the app open: a locked phone stops sharing';
+  const awake=gps.keepAwake.background?' · keeps sharing with the screen off':gps.keepAwake.on?' · screen stays on while you drive':gps.keepAwake.supported?'':' · keep the app open: a locked phone stops sharing';
   return `<span class="dot"></span><span style="flex:1">${E(st.detail||TEXT[st.state]||st.state)}${on?sent+awake:''}</span>${btn}`;
 }
 // Keep the status box current while this page is open.

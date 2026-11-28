@@ -13,7 +13,8 @@
     "create-broker": "node shared/scripts/create-broker.js",
     "backup": "node shared/scripts/backup.js",
     "restore": "node shared/scripts/restore.js",
-    "cert": "node shared/scripts/cert.js"
+    "cert": "node shared/scripts/cert.js",
+    "test": "node --test 'test/**/*.test.js'"
   },
   "dependencies": {
     "@fastify/jwt": "^8.0.0",
@@ -22,6 +23,7 @@
     "fastify": "^4.29.1",
     "leaflet": "^1.9.4",
     "nanoid": "^5.0.0",
-    "nodemailer": "^6.10.1"
+    "nodemailer": "^6.10.1",
+    "pdfkit": "^0.17.2"
   }
 }

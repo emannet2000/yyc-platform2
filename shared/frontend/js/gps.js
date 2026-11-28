@@ -1,7 +1,17 @@
 // Driver app: share the phone's real GPS position while the driver has an active job.
 // Browsers only give location on https:// (or localhost) and after the driver allows it.
 // Note: a web page cannot send location while the phone is locked or the browser is in the background.
+// Inside the YYC Driver phone app (mobile/driver, a Capacitor wrapper around this page), the native
+// background-location plugin is used instead, so tracking continues with the screen off.
 import {api} from './api.js';
+
+/** The native plugin when running in the phone app, otherwise null (normal browser). */
+const nativeGeo=(()=>{
+  const C=globalThis.Capacitor;
+  try{return C?.isNativePlatform?.()&&C.isPluginAvailable?.('BackgroundGeolocation')?C.registerPlugin('BackgroundGeolocation'):null}catch{return null}
+})();
+export const native=!!nativeGeo;
+let nativeWatch=null;
 
 const SEND_EVERY_MS=10000;   // at most one point every 10 s...
 const SEND_IF_MOVED_M=40;    // ...unless the truck moved this far
@@ -47,9 +57,34 @@ function onErr(err){
 }
 const OPTS={enableHighAccuracy:true,maximumAge:5000,timeout:30000};
 
+/** Native app: background location with a persistent notification, so the OS keeps it running. */
+async function startNative(){
+  set('waiting','Waiting for GPS…');
+  try{
+    nativeWatch=await nativeGeo.addWatcher({backgroundTitle:'YYC Driver is sharing your location',
+      backgroundMessage:'Only while you have an active delivery. Open the app to stop.',
+      requestPermissions:true,stale:false,distanceFilter:SEND_IF_MOVED_M},
+    (loc,err)=>{
+      if(err){
+        if(err.code==='NOT_AUTHORIZED'){stopNative();set('denied','Location is blocked. Allow "Always" location for YYC Driver in your phone settings.')}
+        else set('weak','Looking for GPS signal…');
+        return;
+      }
+      onPos({coords:{latitude:loc.latitude,longitude:loc.longitude,accuracy:loc.accuracy,speed:loc.speed,heading:loc.bearing}});
+    });
+    // The plugin only reports movement; resend the last fix every 30 s so a parked truck still shows as live.
+    heartbeat=setInterval(()=>{if(last&&(!lastSent||Date.now()-lastSent.at>25000))maybeSend(true)},30000);
+  }catch(e){nativeWatch=null;set('unsupported','Could not start background location: '+(e.message||e))}
+}
+function stopNative(){
+  if(nativeWatch!=null)nativeGeo.removeWatcher({id:nativeWatch}).catch(()=>{});
+  nativeWatch=null;
+}
+
 /** Start sharing (or, if already sharing, send the current position now, e.g. when a new job starts). */
 export function start(){
-  if(watchId!=null){if(last)maybeSend(true);return}
+  if(watchId!=null||nativeWatch!=null){if(last)maybeSend(true);return}
+  if(nativeGeo)return void startNative();
   if(!('geolocation' in navigator))return set('unsupported','This browser has no GPS access.');
   if(!window.isSecureContext)return set('insecure','Location needs a secure (https://) address.');
   set('waiting','Waiting for GPS…');
@@ -60,8 +95,9 @@ export function start(){
 }
 
 // A locked phone stops sending location from a web page, so keep the screen on while sharing (Wake Lock API).
+// Not needed in the phone app, which keeps sending in the background.
 let wake=null;
-export const keepAwake={supported:'wakeLock' in navigator,get on(){return !!wake}};
+export const keepAwake={supported:'wakeLock' in navigator&&!nativeGeo,background:!!nativeGeo,get on(){return !!wake}};
 async function lockScreenOn(){
   if(!keepAwake.supported||wake||document.visibilityState!=='visible'||watchId==null)return;
   try{wake=await navigator.wakeLock.request('screen');wake.addEventListener('release',()=>{wake=null;subs.forEach(f=>f(status()))});subs.forEach(f=>f(status()))}catch{}
@@ -71,6 +107,7 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 export function stop(){
   wake?.release().catch(()=>{});wake=null;
   if(watchId!=null)navigator.geolocation.clearWatch(watchId);
+  stopNative();
   clearInterval(heartbeat);clearTimeout(retryTimer);watchId=null;heartbeat=null;
   if(state!=='denied')set('off');
 }

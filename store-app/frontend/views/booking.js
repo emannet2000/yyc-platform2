@@ -37,6 +37,11 @@ export async function render({actor}){
     ${field('goods','What are we moving?','text','e.g. Packaged household supplies',v('goods'))}
     <div class="grid2">${field('pallets','Pallets','number','4',v('pallets'))}${field('kg','Total weight (kg)','number','900',v('kg'))}
       ${select('type','Truck needed',TRUCK_TYPES,v('type'))}${select('unloading','Unloading at destination',UNLOADING,v('unloading'))}</div>
+    <h3 style="margin-top:8px">Who receives it? <span class="muted" style="font-weight:400">(optional)</span></h3>
+    <p class="muted" style="margin:4px 0 10px">We text and/or email them the live tracking link when the truck leaves, and tell them if it's running late or about 15 minutes away.</p>
+    <div class="grid2">${field('receiver_name','Receiver name','text','e.g. Jordan at Airdrie receiving',v('receiver_name'),false)}
+      ${field('receiver_phone','Receiver mobile','tel','403-555-0101',v('receiver_phone'),false)}
+      ${field('receiver_email','Receiver email','email','receiving@example.com',v('receiver_email'),false)}</div>
     ${field('notes','Notes for the driver (optional)','text','e.g. Ring at rear door, receiving closes 4pm',v('notes'),false)}
     <details style="margin-top:6px"><summary><b>Save this as a reusable booking</b> <span class="muted">(for routes you send often)</span></summary>
       <div style="margin-top:10px">${field('template_name','Name','text','e.g. Weekly Airdrie restock','',false)}

@@ -125,6 +125,12 @@ function issuesCard(s,actor,issues,reasons){
       <button class="btn small light">Report problem</button></form></div>`;
 }
 
+const NOTICE={'on-the-way':'On the way',late:'Running late',arriving:'Arriving soon'};
+/** What the receiver was sent by text/email (store and broker see this). */
+const receiverLog=list=>list?.length?`<details style="margin-top:8px"><summary class="muted">Messages to the receiver (${list.length})</summary>
+  ${list.map(n=>`<div class="activity"><span>${E(NOTICE[n.kind]||n.kind)} · ${n.channel==='sms'?'text':'email'} to ${E(n.sent_to)}
+    <small class="muted"> · ${E(n.status||'')} · ${when(n.created_at)}</small></span></div>`).join('')}</details>`:'';
+
 /** Full detail drawer for one shipment. ctx = {quotes, issues, reasons, drivers} loaded by window.__open. */
 export function caseView(s,actor,ctx={}){
   const actions=s.allowedActions||[];
@@ -138,7 +144,10 @@ export function caseView(s,actor,ctx={}){
       ${(s.stops||[]).length?`<p class="muted">+ ${s.stops.length} stop(s) on the way: ${s.stops.map(x=>E(x.address)).join(' → ')}</p>`:''}
       <p class="muted">${s.pallets} pallets · ${s.kg} kg · ${E(s.type||'')}${s.requested_date?' · '+E(s.requested_date):''}${s.window?' · '+E(s.window):''}</p>
       ${s.price!=null?`<p>Customer price: <b>${money(s.price)}</b></p>`:''}${s.rate!=null?`<p>Driver rate: <b>${money(s.rate)}</b></p>`:''}${s.price!=null&&s.rate!=null?`<p>${marginText(s.price,s.rate)}</p>`:''}
-      ${s.recipient?`<p>Delivered to <b>${E(s.recipient)}</b> · ${E(s.pod)}</p>`:''}</div>
+      ${s.receiver_name||s.receiver_phone||s.receiver_email?`<p>Receiver: <b>${E(s.receiver_name||'')}</b>${[s.receiver_phone,s.receiver_email].filter(Boolean).map(x=>' · '+E(x)).join('')}</p>`:''}
+      ${s.recipient?`<p>Delivered to <b>${E(s.recipient)}</b> · ${E(s.pod)}</p>`:''}
+      ${s.status==='Delivered'?`<button class="btn small light" style="margin-top:10px" onclick="window.__openPdf('/shipments/${E(s.id)}/receipt.pdf')">Delivery receipt (PDF)</button>`:''}
+      ${receiverLog(s.receiver_notices)}</div>
     <div class="card"><h2>Map</h2>${mapBox({shipment:s.id,navigate:actor.role==='driver',height:260})}
       ${s.track_url&&!['Cancelled'].includes(s.status)?`<div class="row wrap" style="margin-top:10px;gap:8px"><small class="muted">Tracking page for the receiver (no login):</small>
         <button class="btn small light" onclick="window.__copyLink('${E(s.track_url)}')">Copy tracking link</button>

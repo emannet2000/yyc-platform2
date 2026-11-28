@@ -20,8 +20,9 @@ import reports from './reports/routes.js';
 import stops from './stops/routes.js';
 import pricing from './pricing/routes.js';
 import documents from './documents/routes.js';
+import receipts from './receipts/routes.js';
 
-export const MODULES={auth,shipments,drivers,events,tracking,quotes,issues,photos,geo,live,notifications,money,public:publicTracking,alerts,templates,ratings,reports,stops,pricing,documents};
+export const MODULES={auth,shipments,drivers,events,tracking,quotes,issues,photos,geo,live,notifications,money,public:publicTracking,alerts,templates,ratings,reports,stops,pricing,documents,receipts};
 
 /** modules: {name: options} — only the listed modules are registered. Every module also gets the app's role. */
 export async function registerModules(app,{role,modules,prefix=''}){

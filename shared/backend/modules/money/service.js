@@ -96,12 +96,12 @@ export function statement(actor,week=localDate()){
   }
   if(actor.role==='broker'){
     out.byStore=group(out.invoices,i=>i.store_name,i=>i.total);
-    out.byDriver=group(out.payouts,p=>p.driver_name,p=>p.amount);
+    out.byDriver=group(out.payouts,p=>p.driver_id,p=>p.amount,p=>p.driver_name);
     out.margin=out.invoices.reduce((n,i)=>n+i.subtotal,0)-out.earned;
   }
   return out;
 }
-const group=(rows,key,val)=>Object.values(rows.reduce((m,r)=>{const k=key(r);(m[k]??={name:k,count:0,total:0});m[k].count++;m[k].total+=val(r);return m},{}));
+const group=(rows,key,val,label=key)=>Object.values(rows.reduce((m,r)=>{const k=key(r);(m[k]??={id:k,name:label(r),count:0,total:0});m[k].count++;m[k].total+=val(r);return m},{}));
 
 /** Spreadsheet export (opens in Excel). */
 export function toCsv(rows,cols){

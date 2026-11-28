@@ -20,9 +20,11 @@ export function currentActor(req){
 }
 
 export async function register(body){
-  const {role,email,password,name,phone,address,truck,plate,type,kg,pallets,area,liftgate}=body||{};
-  if(!role||!email||!password||!name)throw fail(400,'Missing fields');
+  const {role,password,name,phone,address,truck,plate,type,kg,pallets,area,liftgate}=body||{};
+  const email=String(body?.email||'').trim().toLowerCase();
+  if(!role||!email||!password||!String(name||'').trim())throw fail(400,'Missing fields');
   if(!['store','driver'].includes(role))throw fail(403,'Broker registration is invite-only');
+  if(!EMAIL_RE.test(email))throw fail(400,'Enter a valid email');
   if(String(password).length<8)throw fail(400,'Password must be at least 8 characters');
   if(db.prepare('SELECT 1 FROM users WHERE lower(email)=lower(?)').get(email))throw fail(409,'Email already registered');
   const id=nanoid();const hash=await argon2.hash(password);
@@ -36,8 +38,10 @@ export async function register(body){
 }
 
 // Login attempt limit: 5 wrong passwords for one email from one address = locked for 15 minutes.
-// (Kept in memory per app process; resets on restart.)
-const WINDOW_MS=15*60e3,MAX_FAILS=5,MAX_FAILS_PER_IP=30;
+// The client IP can be spoofed through X-Forwarded-For when behind proxies, so each email also has
+// its own limit across all addresses. (Kept in memory per app process; resets on restart.)
+const WINDOW_MS=15*60e3,MAX_FAILS=5,MAX_FAILS_PER_IP=30,MAX_FAILS_PER_EMAIL=20;
+const EMAIL_RE=/^\S+@\S+\.\S+$/;
 const fails=new Map();
 function tooMany(key,max){
   const now=Date.now(),list=(fails.get(key)||[]).filter(t=>now-t<WINDOW_MS);
@@ -49,13 +53,13 @@ setInterval(()=>{for(const [k,v] of fails)if(!v.some(t=>Date.now()-t<WINDOW_MS))
 
 export async function login({email,password,role,ip='?'}={}){
   email=String(email||'').trim().toLowerCase();
-  const key=`${ip}|${email}`;
-  const wait=tooMany(key,MAX_FAILS)||tooMany(ip,MAX_FAILS_PER_IP);
+  const key=`${ip}|${email}`,emailKey=`email|${email}`;
+  const wait=tooMany(key,MAX_FAILS)||tooMany(ip,MAX_FAILS_PER_IP)||tooMany(emailKey,MAX_FAILS_PER_EMAIL);
   if(wait)throw fail(429,`Too many sign-in attempts. Try again in ${wait} minute${wait>1?'s':''}.`);
   const user=db.prepare('SELECT * FROM users WHERE lower(email)=? AND role=?').get(email,role);
-  if(!user||!await argon2.verify(user.password_hash,password||'')){noteFail(key);noteFail(ip);throw fail(401,'Invalid email, password, or role')}
+  if(!user||!await argon2.verify(user.password_hash,String(password||''))){noteFail(key);noteFail(ip);noteFail(emailKey);throw fail(401,'Invalid email, password, or role')}
   if(user.disabled)throw fail(403,'This account has been disabled. Contact YYC.');
-  fails.delete(key);
+  fails.delete(key);fails.delete(emailKey);
   return loadActor(user.id);
 }
 
@@ -71,7 +75,7 @@ export async function changePassword(actor,{current,next}={}){
 /** Broker accounts are created by another broker (Team page) or with `npm run create-broker`. */
 export async function createBroker({email,name,phone,password}={}){
   email=String(email||'').trim().toLowerCase();
-  if(!/^\S+@\S+\.\S+$/.test(email)||!String(name||'').trim())throw fail(400,'Enter a name and a valid email');
+  if(!EMAIL_RE.test(email)||!String(name||'').trim())throw fail(400,'Enter a name and a valid email');
   if(String(password||'').length<8)throw fail(400,'Password must be at least 8 characters');
   if(db.prepare('SELECT 1 FROM users WHERE lower(email)=?').get(email))throw fail(409,'Email already registered');
   const id=nanoid();
@@ -89,7 +93,9 @@ export function setDisabled(actor,id,disabled){
 
 export function updateProfile(actor,{name,email,phone}={}){
   if(name!==undefined&&!String(name).trim())throw fail(400,'Name cannot be empty');
-  if(email&&email!==actor.email&&db.prepare('SELECT 1 FROM users WHERE email=?').get(email))throw fail(409,'Email already registered');
+  email=email?String(email).trim().toLowerCase():null;
+  if(email&&!EMAIL_RE.test(email))throw fail(400,'Enter a valid email');
+  if(email&&db.prepare('SELECT 1 FROM users WHERE lower(email)=? AND id<>?').get(email,actor.id))throw fail(409,'Email already registered');
   db.prepare('UPDATE users SET name=COALESCE(?,name),email=COALESCE(?,email),phone=COALESCE(?,phone) WHERE id=?')
     .run(name?.trim()||null,email||null,phone??null,actor.id);
   return loadActor(actor.id);

@@ -32,5 +32,7 @@ export async function render(){
       <div class="card"><small class="muted">DRIVER PAY</small><h2>${cents(st.earned)}</h2></div>
       <div class="card"><small class="muted">MARGIN</small><h2>${cents(st.margin)}</h2></div></div>
     <div class="grid2"><div><h3>By store</h3>${st.byStore.map(r=>`<div class="activity">${E(r.name)} · ${r.count} · <b>${cents(r.total)}</b></div>`).join('')||'<p class="muted">—</p>'}</div>
-      <div><h3>By driver</h3>${st.byDriver.map(r=>`<div class="activity">${E(r.name)} · ${r.count} · <b>${cents(r.total)}</b></div>`).join('')||'<p class="muted">—</p>'}</div></div></div>`;
+      <div><h3>By driver</h3>${st.byDriver.map(r=>`<div class="activity">${E(r.name)} · ${r.count} · <b>${cents(r.total)}</b>
+        <button class="textbtn noprint" onclick="window.__openPdf('/money/statement.pdf?week=${E(st.week)}&driver=${encodeURIComponent(r.id)}')">Statement PDF</button></div>`).join('')||'<p class="muted">—</p>'}
+        <small class="muted">Drivers are emailed their statement automatically each Monday morning.</small></div></div></div>`;
 }

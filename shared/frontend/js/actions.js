@@ -1,5 +1,6 @@
 // Button and form handlers used by the views' onclick/onsubmit attributes (window.__xxx).
 import {api} from './api.js';
+import {reqBlob} from './api/client.js';
 import {session} from './session.js';
 import {mount} from './app.js';
 import {toast} from './ui/toast.js';
@@ -179,11 +180,24 @@ window.__saveNotify=e=>run(e,async()=>{
 import './money-ui.js';
 window.__checkAlerts=()=>run(null,async()=>{const r=await api.alerts.check();toast(`${r.open.length} open alert(s)`);await mount()});
 
+/** Open a PDF from the API (receipt, pay statement) in a new tab. The tab opens first so pop-up blockers allow it. */
+window.__openPdf=path=>{
+  const w=window.open('','_blank');
+  run(null,async()=>{
+    try{
+      const url=URL.createObjectURL(await reqBlob(path));
+      if(w)w.location.href=url;else location.href=url;
+      setTimeout(()=>URL.revokeObjectURL(url),60e3);
+    }catch(e){w?.close();throw e.status===409?new Error('The receipt is ready once the delivery is complete'):e}
+  });
+};
+
 /* Saved and repeat bookings (store app) */
 const prefill=(fields,from)=>{sessionStorage.setItem('yyc.prefill',JSON.stringify({...fields,_from:from}));window.__close?.();window.__nav('booking')};
 window.__bookAgain=id=>run(null,async()=>{
   const s=await api.shipments.get(id);
   prefill({pickup:s.pickup,destination:s.destination,goods:s.goods,pallets:s.pallets,kg:s.kg,type:s.type,window:s.window,unloading:s.unloading,notes:s.notes,
+    receiver_name:s.receiver_name,receiver_phone:s.receiver_phone,receiver_email:s.receiver_email,
     pickup_lat:s.pickup_lat,pickup_lng:s.pickup_lng,dest_lat:s.dest_lat,dest_lng:s.dest_lng,stops:(s.stops||[]).map(x=>x.address)},s.id);
 });
 window.__useTemplate=id=>run(null,async()=>{

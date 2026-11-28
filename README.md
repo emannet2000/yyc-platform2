@@ -60,6 +60,39 @@ Nominatim + OSRM), `GEO_OFFLINE=1` (no outside map calls: straight-line routes, 
   served to signed-in users who can see that delivery (`GET /api/photos/:id`).
 - **Demo without a phone**: in the broker app, open an in-transit delivery and click *Demo: move driver along route*.
 
+## Receipts, statements and receiver messages
+
+- **Receiver messages**: the booking form takes an optional receiver name, mobile and email. The receiver gets the live
+  tracking link by text/email when the driver picks up, a message if the ETA moves past the delivery window, and one
+  when the truck is about 15 minutes away. Each is sent at most once per delivery; the store and broker see what was
+  sent in the delivery drawer. Needs Twilio (texts) and/or SMTP (email) in `.env`.
+- **Delivery receipt (PDF)**: `GET /api/shipments/:id/receipt.pdf` once delivered: route, times, driver, GPS of the
+  proof photos, the photos, the signature and the history. Download it from the delivery drawer; it is also attached
+  to the store's "delivered" email.
+- **Driver pay statements (PDF)**: `GET /api/money/statement.pdf?week=YYYY-MM-DD` (driver: own; broker: add
+  `&driver=<id>`). From the driver's My pay page and the broker's Money page. Every Monday from 7am (Calgary time)
+  the broker app emails each driver who delivered last week their statement (once per week, see `statement_runs`).
+
+## Backups
+
+`npm run backup` (and every `BACKUP_HOURS` while running) saves a consistent copy of the database and new photos to
+`BACKUP_DIR`. On Render that is the same disk as the database, so also set `BACKUP_S3_*` (see `.env.example`):
+each backup is then gzipped and uploaded to S3, Cloudflare R2 or Backblaze B2, photos and driver documents are
+uploaded once each, and the newest `BACKUP_OFFSITE_KEEP` database copies are kept. If an upload fails, brokers get an
+alert in the app. To restore from off-site: download a `db/yyc-*.db.gz`, `gunzip` it, and use `npm run restore`.
+
+## Tests
+
+`npm test` runs the workflow rules, the off-site backup (against a fake S3 server), and an end-to-end run that starts
+the three apps on a throwaway database and takes one delivery from request to delivered. GitHub Actions runs it on
+every push (`.github/workflows/test.yml`). Tests never send real email or texts.
+
+## Driver phone app (background GPS)
+
+A web page stops sending GPS when the phone is locked. `mobile/driver/` wraps the driver app in a native shell
+(Capacitor) with a background-location plugin, so tracking continues with the screen off, still only during an
+active job. It loads the live driver site, so web changes need no app update. See `mobile/driver/README.md`.
+
 ## Layout
 
 ```

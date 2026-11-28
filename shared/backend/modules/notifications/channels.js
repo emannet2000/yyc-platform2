@@ -9,9 +9,10 @@ const mailer=SMTP_HOST?nodemailer.createTransport({host:SMTP_HOST,port:Number(SM
 export const emailConfigured=!!mailer;
 export const smsConfigured=!!(TWILIO_ACCOUNT_SID&&TWILIO_AUTH_TOKEN&&TWILIO_FROM);
 
-export async function sendEmail(to,subject,text){
+/** attachments: nodemailer attachments, e.g. [{filename:'receipt.pdf',content:Buffer}]. */
+export async function sendEmail(to,subject,text,attachments){
   if(!mailer)return 'not configured';
-  await mailer.sendMail({from:MAIL_FROM||'YYC Brokers <no-reply@example.com>',to,subject,text});
+  await mailer.sendMail({from:MAIL_FROM||'YYC Brokers <no-reply@example.com>',to,subject,text,...(attachments?.length?{attachments}:{})});
   return 'sent';
 }
 

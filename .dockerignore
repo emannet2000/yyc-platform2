@@ -10,3 +10,5 @@ certs/
 *.swp
 *.swo
 /backend/
+ngrok.yml
+mobile/

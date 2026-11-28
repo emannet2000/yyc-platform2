@@ -19,6 +19,7 @@ await createApp({
     drivers:{self:true},
     ratings:{},
     stops:{allowComplete:true},
-    documents:{allowUpload:true}
+    documents:{allowUpload:true},
+    receipts:{}
   }
 });

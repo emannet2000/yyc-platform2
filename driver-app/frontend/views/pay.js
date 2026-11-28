@@ -15,7 +15,8 @@ export async function render(){
   ${all.map(p=>`<tr><td><b>${E(p.shipment_id)}</b></td><td>${E(p.pickup)} → ${E(p.destination)}</td><td>${day(p.arrived_at)}</td><td>${cents(p.amount)}</td>
     <td>${tag(p)}</td><td>${p.paid_at?`${day(p.paid_at)} · ${E(p.paid_method)}${p.paid_ref?' · '+E(p.paid_ref):''}`:''}</td></tr>`).join('')||'<tr><td colspan="6" class="muted">No completed jobs yet.</td></tr>'}
   </tbody></table></div>
-  <div class="card" style="margin-top:16px"><h2>Weekly statement</h2>${weekPicker(st)}
+  <div class="card" style="margin-top:16px"><div class="row between wrap"><h2>Weekly statement</h2>
+    <button class="btn small light noprint" onclick="window.__openPdf('/money/statement.pdf?week=${E(st.week)}')">Download PDF</button></div>${weekPicker(st)}
     ${st.payouts.map(p=>`<div class="activity"><b>${E(p.shipment_id)}</b> · ${cents(p.amount)} ${tag(p)}</div>`).join('')||'<p class="muted" style="margin-top:10px">No jobs this week.</p>'}
     <p style="margin-top:10px">Earned <b>${cents(st.earned)}</b> · paid ${cents(st.paidOut)}</p></div>`;
 }

@@ -1,0 +1,33 @@
+YYC Platform: improvements to make next
+
+Before adding more
+- Commit what's there. About 30 changed files are still uncommitted, and the off-site backups don't protect code that only exists on this machine.
+- Rotate the ngrok token if a Docker image with it was ever built or pushed.
+
+After that, here's what I'd do, most important first.
+
+Gaps people will hit soon
+
+1. Forgotten passwords. There's no password reset at all. A store or driver who forgets their password is locked out, and no broker screen can fix it. You need an emailed reset link with a one-time code that expires, plus a broker button to send it.
+2. No error alerts. When the server hits an error it only writes to the log. Nobody hears about a failed delivery action or a crashed app. Free-tier Sentry, or emailing brokers on repeated errors, would fix this.
+3. Sign-ups have no rate limit. Logins and the public tracking page are limited, but /auth/register isn't, so someone could create thousands of fake stores or drivers. Since driver sign-ups go to brokers for approval, the review queue could fill with junk.
+4. Deploys cause a short outage. Render can't run two copies of a service with a disk attached, so every deploy takes the app down briefly. If a driver taps "Record delivery" at that moment, it fails. The phone app should retry failed actions instead of losing them (next item).
+
+For drivers
+
+5. Offline delivery queue. Drivers lose signal at loading docks and in rural areas. A failed pickup or delivery (photo and signature included) should be saved on the phone and sent when signal returns. Today it just shows an error.
+6. Proof photos at full quality. Photos are shrunk in the browser to save data, which is right, but damage claims sometimes need detail. You could keep a sharper copy for issue photos only.
+
+For the business
+
+7. Customer price lists. Quotes are typed by hand each time. Saved per-store rates (by distance or zone, pallets and truck type) could pre-fill the quote. There's already a pricing module to build on.
+8. Online card payments. Invoices are marked paid by hand. A Stripe payment link on each invoice and its email would get you paid faster.
+9. Accounting export. Invoices and payouts could sync to QuickBooks or Xero, or at least export in a format they import. The current spreadsheet export is generic.
+10. Activity log. Some actions leave no record of who did them, such as a broker disabling an account or changing a quote after acceptance. Delivery history covers shipments, not account changes.
+
+Security hardening
+
+11. Content-Security-Policy header. The app escapes user text consistently, which is the main defence against injected scripts. A CSP would be a second layer, but the frontend uses about 65 inline onclick handlers, which block a strict CSP. Moving them to event listeners is mechanical work and would allow one.
+12. Database encryption at rest. The database holds names, phones, addresses and GPS history. Render's disk is encrypted, but the off-site backups are only as safe as the bucket. Encrypting the backup file before upload would cover that.
+
+Suggested order: #1 (password reset) first, since it's a real blocker. Then #5 (offline queue), since lost delivery records cost money. Then #2 (error alerts).
