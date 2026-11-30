@@ -11,7 +11,7 @@ export async function publicTracking(token){
   if(!/^[a-f0-9]{24}$/.test(String(token)))throw fail(404,'Tracking link not found');
   const s=db.prepare('SELECT s.*,u.name AS store_name FROM shipments s JOIN users u ON u.id=s.store_id WHERE s.track_token=?').get(token);
   if(!s||s.status==='Cancelled')throw fail(404,'Tracking link not found');
-  if(s.status==='Delivered'&&Date.now()-ms(s.arrived_at)>LINK_DAYS_AFTER_DELIVERY*864e5)throw fail(410,'This delivery was completed and the link has expired');
+  if(['Delivered','Returned'].includes(s.status)&&(!s.arrived_at||Date.now()-ms(s.arrived_at)>LINK_DAYS_AFTER_DELIVERY*864e5))throw fail(410,'This delivery was completed and the link has expired');
   const t=await trackShipment(s);
   const live=['Assigned','In transit'].includes(s.status);
   return {id:s.id,status:s.status,from:s.store_name,destination:s.destination,date:s.requested_date,window:s.window,

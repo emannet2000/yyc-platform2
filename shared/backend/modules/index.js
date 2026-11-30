@@ -1,5 +1,10 @@
+import advanced from './advanced/routes.js';
+import ai from './ai/routes.js';
+import audit from './audit/routes.js';
+import errors from './errors/routes.js';
 // Each feature lives in its own folder with routes.js (HTTP) and service.js (logic + database).
 // An app picks which modules it exposes, and with which options, in its server.js.
+import platform from './platform/routes.js';
 import auth from './auth/routes.js';
 import shipments from './shipments/routes.js';
 import drivers from './drivers/routes.js';
@@ -21,8 +26,9 @@ import stops from './stops/routes.js';
 import pricing from './pricing/routes.js';
 import documents from './documents/routes.js';
 import receipts from './receipts/routes.js';
+import simulator from './simulator/routes.js';
 
-export const MODULES={auth,shipments,drivers,events,tracking,quotes,issues,photos,geo,live,notifications,money,public:publicTracking,alerts,templates,ratings,reports,stops,pricing,documents,receipts};
+export const MODULES={advanced,ai,audit,errors,platform,auth,shipments,drivers,events,tracking,quotes,issues,photos,geo,live,notifications,money,public:publicTracking,alerts,templates,ratings,reports,stops,pricing,documents,receipts,simulator};
 
 /** modules: {name: options} — only the listed modules are registered. Every module also gets the app's role. */
 export async function registerModules(app,{role,modules,prefix=''}){

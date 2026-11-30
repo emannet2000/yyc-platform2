@@ -7,6 +7,7 @@
 //   arriving       ETA within 15 minutes → the store is told once
 //   doc-expiring / doc-expired  driver licence/insurance (see drivers module)
 // An alert clears itself when the problem goes away. New alerts notify the YYC team.
+import {recover} from '../shipments/recovery.js';
 import {nanoid} from 'nanoid';
 import {db} from '../../db/index.js';
 import {trackShipment} from '../tracking/service.js';
@@ -41,7 +42,9 @@ const clock=t=>{const sameDay=new Date(t).toLocaleDateString('en-CA',{timeZone:T
 const age=t=>(Date.now()-ms(t))/MIN;
 
 export async function checkAll(){
-  const ships=db.prepare("SELECT * FROM shipments WHERE status NOT IN ('Delivered','Cancelled')").all();
+  const ttl=Number(process.env.OFFER_TTL_MIN||30);
+  if(ttl>0)for(const s of db.prepare("SELECT * FROM shipments WHERE status='Offered'").all())if(age(s.updated_at)>ttl){try{recover({role:'broker',name:'Offer expiry'},s.id,'withdraw',{reason:'Offer expired without acceptance',expectedUpdatedAt:s.updated_at})}catch(e){console.error('offer expiry',e.message)}}
+  const ships=db.prepare("SELECT * FROM shipments WHERE status NOT IN ('Delivered','Cancelled','Returned')").all();
   for(const s of ships){
     set(s.status==='Awaiting quote'&&age(s.created_at)>LIMITS.quoteWaitingMin,{shipmentId:s.id,kind:'quote-waiting',
       message:`${s.id} has waited ${Math.round(age(s.created_at)/60*10)/10} h for a quote.`});
@@ -49,7 +52,10 @@ export async function checkAll(){
       message:`${s.id} was accepted ${Math.round(age(s.updated_at))} min ago and has no driver.`});
     set(s.status==='Offered'&&age(s.updated_at)>LIMITS.offerNoReplyMin,{shipmentId:s.id,kind:'offer-no-reply',
       message:`The driver hasn't answered the offer for ${s.id} in ${Math.round(age(s.updated_at))} min.`});
-    if(!['Assigned','In transit'].includes(s.status))continue;
+    if(!['Assigned','In transit'].includes(s.status)){
+      for(const kind of ['late','signal-lost','arriving'])clear(s.id,null,kind);
+      continue;
+    }
     let t;try{t=await trackShipment(s)}catch{continue}
     const pos=t.position,end=windowEnd(s);
     set(s.status==='In transit'&&(!pos||age(pos.recorded_at)>LIMITS.signalLostMin)&&age(s.picked_up_at||s.updated_at)>LIMITS.signalLostMin,
@@ -61,12 +67,13 @@ export async function checkAll(){
       const late=arrive>end;
       if(late&&raise({shipmentId:s.id,kind:'late',message:`${s.id} is expected at ${clock(arrive)}, after its window ends at ${clock(end)}.`})){
         notify([s.store_id],{kind:'late',title:`${s.id} may arrive late`,body:`New estimate ${clock(arrive)} (window ends ${clock(end)}). YYC is on it.`,shipmentId:s.id,sms:true});
-        notifyReceiver(s,'late',{eta:clock(arrive),windowEnd:clock(end)});
+        if(s.driver_id)notify([s.driver_id],{kind:'late',title:`${s.id}: delivery window closing`,body:`You are expected by ${clock(end)} but ETA is ${clock(arrive)}. Drive safely — the team is aware.`,shipmentId:s.id,sms:true});
+        if(s.status==='In transit')notifyReceiver(s,'late',{eta:clock(arrive),windowEnd:clock(end)});
       }
       if(!late)clear(s.id,null,'late');
     }
     // Tell the store once when the truck is about 15 minutes away (kept as a cleared-on-delivery marker).
-    if(s.status==='In transit'&&t.eta&&!t.eta.stale&&t.eta.duration_s<=LIMITS.arrivingMin*60&&!openAlert(s.id,null,'arriving')){
+    if(s.status==='In transit'&&t.eta&&!t.eta.stale&&t.eta.to==='destination'&&t.eta.duration_s<=LIMITS.arrivingMin*60&&!openAlert(s.id,null,'arriving')){
       raise({shipmentId:s.id,kind:'arriving',message:`${s.id} is about ${Math.max(1,Math.round(t.eta.duration_s/60))} min away.`,notifyTeam:false});
       notify([s.store_id],{kind:'arriving',title:`${s.id} arrives in about ${Math.max(1,Math.round(t.eta.duration_s/60))} min`,
         body:`Your delivery to ${s.destination} is nearly there (around ${clock(ms(t.eta.arrive_at))}). Please have someone ready to receive it.`,shipmentId:s.id,sms:true});
@@ -75,7 +82,7 @@ export async function checkAll(){
   }
   // Finished or cancelled deliveries have nothing left to alert about.
   db.prepare(`UPDATE alerts SET cleared_at=datetime('now') WHERE cleared_at IS NULL AND shipment_id IN
-    (SELECT id FROM shipments WHERE status IN ('Delivered','Cancelled'))`).run();
+    (SELECT id FROM shipments WHERE status IN ('Delivered','Cancelled','Returned'))`).run();
   for(const hook of extraChecks)try{await hook()}catch(e){console.error('alert check',e)}
 }
 /** Other modules (driver documents) add their own checks here. */

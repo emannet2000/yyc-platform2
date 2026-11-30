@@ -1,0 +1,4 @@
+import {pending} from '/shared/js/offline.js';
+import {E} from '/shared/js/ui/badge.js';
+export async function render(){const rows=await pending();return `<div class="heading"><div><h1>Pending uploads</h1><p>Evidence is saved on this device until YYC confirms it. Keep the app open to sync. Sign in as the same driver after a session expires.</p></div><button class="btn" onclick="window.__flushQueue()">Sync now</button></div>
+ ${rows.map(r=>`<div class="card"><b>${E(r.path.split('/')[2])} · ${E(r.path.split('/').at(-1))}</b><p>${E(r.status)} · ${E(r.error)}</p><small>${E(new Date(r.created).toLocaleString())}</small><div><button class="textbtn" onclick="window.__retryQueue('${r.id}')">Retry</button><button class="textbtn" onclick="window.__exportQueue('${r.id}')">Export evidence</button><button class="textbtn" onclick="window.__discardQueue('${r.id}')">Remove</button></div></div>`).join('')||'<div class="card">All actions are synced.</div>'}`}

@@ -29,8 +29,12 @@ export const currentDocs=driverId=>Object.values(listDocs(driverId).reduce((m,d)
 /** Why this driver can't work right now because of documents, or null. Missing documents only warn. */
 export function docProblem(driverId){
   const cur=currentDocs(driverId);
-  const bad=cur.find(d=>REQUIRED.includes(d.kind)&&d.state==='expired');
-  return bad?`${bad.label} expired on ${bad.expires_on}`:null;
+  const missing=REQUIRED.find(k=>!cur.some(d=>d.kind===k));
+  if(missing)return `${KINDS[missing]} is required before dispatch`;
+  const bad=cur.find(d=>REQUIRED.includes(d.kind)&&d.verified&&d.state==='expired');
+  if(bad)return `${bad.label} expired on ${bad.expires_on}`;
+  const unverified=cur.find(d=>REQUIRED.includes(d.kind)&&!d.verified);
+  return unverified?`${unverified.label} needs broker verification`:null;
 }
 export const missingDocs=driverId=>{const have=new Set(currentDocs(driverId).map(d=>d.kind));return REQUIRED.filter(k=>!have.has(k)).map(k=>KINDS[k])};
 
@@ -56,8 +60,12 @@ export function uploadDoc(actor,{kind,number,expires_on,file}={}){
 
 export function verifyDoc(actor,id){
   if(actor.role!=='broker')throw fail(403,'Only YYC verifies documents');
+  const doc=db.prepare('SELECT * FROM driver_documents WHERE id=?').get(id);
+  if(!doc)throw fail(404,'Document not found');
   const r=db.prepare("UPDATE driver_documents SET verified_at=datetime('now'),verified_by=? WHERE id=?").run(actor.id,id);
   if(!r.changes)throw fail(404,'Document not found');
+  const cleared=!docProblem(doc.driver_id);
+  notify([doc.driver_id],{kind:'document',title:`${KINDS[doc.kind]||doc.kind} verified`,body:cleared?'Your document has been verified by YYC. You are cleared to accept jobs.':'Your document has been verified by YYC.',sms:true});
   return {ok:true};
 }
 

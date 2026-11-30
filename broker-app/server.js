@@ -2,11 +2,21 @@
 // Broker accounts are not self-service: there is no sign-up here.
 import {createApp} from '../shared/backend/createApp.js';
 
+process.on('unhandledRejection',(reason,promise)=>{
+  console.error('[broker] Unhandled rejection at',promise,'reason:',reason);
+  process.exit(1);
+});
+process.on('uncaughtException',err=>{
+  console.error('[broker] Uncaught exception:',err);
+  process.exit(1);
+});
+
 await createApp({
   role:'broker',
   port:3003,
   frontendDir:new URL('./frontend',import.meta.url).pathname,
   modules:{
+    platform:{},advanced:{},ai:{},audit:{},errors:{},
     auth:{allowTeam:true},
     shipments:{actions:['quote','requote','offer']},
     drivers:{},

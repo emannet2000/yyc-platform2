@@ -3,8 +3,9 @@ import {nanoid} from 'nanoid';
 import {db} from '../../db/index.js';
 import {fail} from '../http.js';
 import {ensureShipmentGeo,route,isPoint,stopsOf} from '../geo/service.js';
+import {recordEvent} from '../events/service.js';
 
-export const LIVE_STATUSES=['Assigned','In transit'];
+export const LIVE_STATUSES=['Assigned','In transit','Returning'];
 export const FRESH_SECONDS=120;            // older than this = "signal lost"
 const MIN_INTERVAL_S=4;                    // ignore points sent faster than this
 const MAX_ACCURACY_M=2000;                 // ignore points that are too vague to be useful
@@ -16,15 +17,28 @@ const shapePoint=p=>p&&{lat:p.lat,lng:p.lng,accuracy_m:p.accuracy_m,speed_mps:p.
 export const latestPosition=driverId=>shapePoint(db.prepare(
   'SELECT * FROM tracking_snapshots WHERE driver_id=? ORDER BY rowid DESC LIMIT 1').get(driverId));
 
-const activeJobOf=driverId=>db.prepare(
-  `SELECT * FROM shipments WHERE driver_id=? AND status IN ('Assigned','In transit') ORDER BY updated_at DESC LIMIT 1`).get(driverId);
+const activeJobs=driverId=>db.prepare("SELECT * FROM shipments WHERE driver_id=? AND status IN ('Assigned','In transit','Returning') ORDER BY active_tracking DESC,updated_at DESC").all(driverId);
+const activeJobOf=driverId=>{const jobs=activeJobs(driverId),loads=jobs.filter(s=>['In transit','Returning'].includes(s.status));if(loads.length)return loads.length===1?loads[0]:null;return jobs.find(s=>s.active_tracking)||(jobs.length===1?jobs[0]:null)};
+export function selectTrackingJob(actor,id){
+ if(actor.role!=='driver')throw fail(403,'Only drivers select a tracking job');
+ db.transaction(()=>{
+  const jobs=activeJobs(actor.id),job=jobs.find(s=>s.id===id);
+  if(!job)throw fail(409,'Choose one of your active jobs');
+  if(jobs.some(s=>s.id!==id&&['In transit','Returning'].includes(s.status)))throw fail(409,'Track the load currently in your truck');
+  db.prepare('UPDATE shipments SET active_tracking=0 WHERE driver_id=?').run(actor.id);
+  db.prepare('UPDATE shipments SET active_tracking=1 WHERE id=?').run(id);
+  recordEvent(id, 'Driver selected this job for active tracking', actor);
+ }).immediate();return {ok:true};
+}
 
 /** A driver's phone sends its position. Only accepted while the driver has an active job (privacy). */
 export function reportPosition(actor,b={}){
   if(actor.role!=='driver')throw fail(403,'Only drivers send their location');
+  if(!isPoint(b))throw fail(400,'Invalid location');
+  if(b.accuracy!=null&&!['number','string'].includes(typeof b.accuracy))throw fail(422,'Location is too inaccurate');
   const lat=Number(b.lat),lng=Number(b.lng),acc=b.accuracy==null?null:Number(b.accuracy);
   if(!isPoint({lat,lng}))throw fail(400,'Invalid location');
-  if(acc!=null&&acc>MAX_ACCURACY_M)throw fail(422,'Location is too inaccurate');
+  if(acc!=null&&(!['number','string'].includes(typeof b.accuracy)||String(b.accuracy).trim()===''||!Number.isFinite(acc)||acc<0||acc>MAX_ACCURACY_M))throw fail(422,'Location is too inaccurate');
   const job=activeJobOf(actor.id);
   if(!job)throw fail(409,'Location is only shared while you have an active job');
   const last=db.prepare('SELECT recorded_at FROM tracking_snapshots WHERE driver_id=? ORDER BY rowid DESC LIMIT 1').get(actor.id);
@@ -58,13 +72,13 @@ export async function trackShipment(s){
   if(!LIVE_STATUSES.includes(s.status)||!out.position)return out;
 
   // Before pickup the driver is heading to the pickup address; after pickup, to the destination.
-  const target=s.status==='Assigned'?pickup:destination;
+  const target=['Assigned','Returning'].includes(s.status)?pickup:destination;
   if(target){
     // In transit the truck goes through the stops it hasn't done yet, then to the destination.
     const left=s.status==='In transit'?stops.filter(x=>!x.done&&isPoint(x)):[];
     const r=await route(out.position,target,{via:left});
     const from=out.position.fresh?Date.now():Date.parse(out.position.recorded_at.replace(' ','T')+'Z');
-    out.eta={to:s.status==='Assigned'?'pickup':'destination',distance_m:Math.round(r.distance_m),duration_s:Math.round(r.duration_s),
+    out.eta={to:['Assigned','Returning'].includes(s.status)?'pickup':'destination',distance_m:Math.round(r.distance_m),duration_s:Math.round(r.duration_s),
       arrive_at:new Date(from+r.duration_s*1000).toISOString(),method:r.method,remaining:r.geometry,stale:!out.position.fresh};
     if(left.length){
       const n=await route(out.position,left[0],{geometry:false});

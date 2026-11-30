@@ -1,9 +1,10 @@
 // Live updates from the server (GET /api/live, Server-Sent Events read with fetch so the login token can be sent).
 // Events: "position" {driverId, lat, lng, recorded_at, shipments:[ids]} and "shipment" {id, status, text, actorId}.
 import {session} from './session.js';
+import {parseEvents} from './live-policy.js';
 
 const handlers=new Map();   // type -> Set(fn)
-let ctrl=null,retry=null,connected=false;
+let ctrl=null,retry=null,connected=false,activeSession=null;
 
 /** Listen for one event type. Returns a function that stops listening. */
 export function on(type,fn){
@@ -15,44 +16,50 @@ const emit=(type,data)=>handlers.get(type)?.forEach(fn=>{try{fn(data)}catch(e){c
 export const isConnected=()=>connected;
 
 export function start(){
-  if(ctrl||!session.state.token)return;
-  ctrl=new AbortController();
-  const token=session.state.token,signal=ctrl.signal;
+  if(ctrl&&activeSession===session.state)return;
+  if(ctrl)stop();
+  if(!session.state.token)return;
+  clearTimeout(retry);retry=null;
+  const connection=new AbortController(),login=session.state;
+  ctrl=connection;activeSession=login;
+  const {signal}=connection;
+  const active=()=>ctrl===connection&&!signal.aborted&&session.state===login;
   (async()=>{
+    let reader;
+    const cancel=()=>{reader?.cancel().catch(()=>{})};
     try{
-      const res=await fetch('/api/live',{headers:{Authorization:'Bearer '+token},signal});
+      const res=await fetch('/api/live',{headers:{Authorization:'Bearer '+login.token},signal});
+      if(!active()){await res.body?.cancel().catch(()=>{});return}
       if(res.status===401||res.status===403){stop();return}
       if(!res.ok||!res.body)throw new Error('live '+res.status);
       connected=true;emit('status',true);
-      const reader=res.body.pipeThrough(new TextDecoderStream()).getReader();
+      reader=res.body.pipeThrough(new TextDecoderStream()).getReader();
+      signal.addEventListener('abort',cancel,{once:true});
+      if(!active()){cancel();return}
       let buf='';
       for(;;){
         const {value,done}=await reader.read();
+        if(!active())return;
         if(done)break;
-        buf+=value;
-        let i;
-        while((i=buf.indexOf('\n\n'))>=0){
-          const block=buf.slice(0,i);buf=buf.slice(i+2);
-          let type='message',data='';
-          for(const line of block.split('\n')){
-            if(line.startsWith('event:'))type=line.slice(6).trim();
-            else if(line.startsWith('data:'))data+=line.slice(5).trim();
-          }
-          if(data)try{emit(type,JSON.parse(data))}catch{}
-        }
+        const parsed=parseEvents(buf+value);buf=parsed.buffer;
+        for(const event of parsed.events){if(!active())return;emit(event.type,event.data)}
       }
       throw new Error('live stream ended');
     }catch{
-      if(signal.aborted)return;
+      if(!active())return;
       connected=false;emit('status',false);
-      ctrl=null;
-      retry=setTimeout(start,3000);   // reconnect after a network drop or server restart
+      if(!active())return;
+      ctrl=null;activeSession=null;
+      retry=setTimeout(()=>{retry=null;if(session.state===login)start()},3000);
+    }finally{
+      signal.removeEventListener('abort',cancel);
+      if(reader){await reader.cancel().catch(()=>{});reader.releaseLock()}
     }
   })();
 }
 
 export function stop(){
-  clearTimeout(retry);
-  ctrl?.abort();ctrl=null;
+  clearTimeout(retry);retry=null;
+  ctrl?.abort();ctrl=null;activeSession=null;
   if(connected){connected=false;emit('status',false)}
 }

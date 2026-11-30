@@ -6,7 +6,7 @@ import {E} from './badge.js';
 
 export function authView({mode='login',step=1,data={}}={},app){
   const {role,label,tagline,allowRegister}=app;
-  if(!allowRegister)mode='login';
+  if(!allowRegister&&mode==='register')mode='login';
   return `<div class="auth">
     <section class="hero">
       <div>
@@ -18,13 +18,13 @@ export function authView({mode='login',step=1,data={}}={},app){
     </section>
     <section class="authright"><div class="authbox">
       <div class="eyebrow muted">${E(label)}</div>
-      <h1>${mode==='login'?'Welcome back.':'Join the YYC network.'}</h1>
+      <h1>${mode==='login'?'Welcome back.':mode==='register'?'Join the YYC network.':'Manage your account.'}</h1>
       <p class="muted">${mode==='login'?'Sign in to your '+E(label.toLowerCase())+' account.':'Create your account.'}</p>
       ${allowRegister?`<div class="switch">
         <button class="${mode==='login'?'selected':''}" onclick="window.__auth({mode:'login'})">Log in</button>
         <button class="${mode==='register'?'selected':''}" onclick="window.__auth({mode:'register',step:1})">Register</button>
       </div>`:`<p class="muted" style="font-size:12px">Accounts are created by YYC operations.</p>`}
-      ${mode==='login'?loginForm(label):registerForm(role,step,data)}
+      ${['forgot','reset','verify','invite'].includes(mode)?accountForm(mode,data):mode==='login'?loginForm(label):registerForm(role,step,data)}
       
     </div></section></div>`;
 }
@@ -34,7 +34,7 @@ function loginForm(label){
     ${field('email','Email address','email','you@example.com')}
     ${field('password','Password','password','At least 8 characters')}
     <div class="error" id="formError" role="alert"></div>
-    <button class="btn" style="width:100%">Sign in →</button>
+    <button class="btn" style="width:100%">Sign in →</button><button type="button" class="textbtn" onclick="window.__auth({mode:'forgot'})">Forgot password?</button>
   </form>`;
 }
 
@@ -80,3 +80,11 @@ export function registerHandler(e,role,step){
     .then(({token,actor})=>{session.set(actor,token);toast('Account created');location.hash='';window.__mount()})
     .catch(err=>{document.querySelector('#formError').textContent=err.message||'Registration failed'});
 }
+
+function accountForm(mode,data){
+ if(mode==='forgot')return `<form onsubmit="window.__requestReset(event)"><h2>Reset your password</h2>${field('email','Account email','email')}<button class="btn">Send reset link</button><div id="formError" role="status"></div></form>`;
+ return `<form onsubmit="window.__redeemAccount(event)"><h2>${mode==='verify'?'Verify email':mode==='invite'?'Join your store team':'Choose a new password'}</h2><input type="hidden" name="purpose" value="${E(mode)}"><input type="hidden" name="token" value="${E(data.token)}">${mode==='invite'?field('name','Your name'):''}${mode!=='verify'?field('password','New password','password'):''}<button class="btn">${mode==='verify'?'Verify email':'Save and continue'}</button><div id="formError" role="alert"></div></form>`;
+}
+window.__requestReset=async e=>{e.preventDefault();const button=e.submitter||e.target.querySelector('button');if(button)button.disabled=true;try{const {req}=await import('../api/client.js');await req('/auth/request-link',{method:'POST',body:{purpose:'reset',email:new FormData(e.target).get('email')}});document.querySelector('#formError').textContent='If this account is eligible, a reset link will be emailed.'}catch(err){document.querySelector('#formError').textContent=err.message}finally{if(button)button.disabled=false}};
+window.__redeemAccount=async e=>{e.preventDefault();const button=e.submitter||e.target.querySelector('button');if(button)button.disabled=true;try{const {req}=await import('../api/client.js');await req('/auth/redeem',{method:'POST',body:Object.fromEntries(new FormData(e.target))});session.clear();location.hash='';window.__auth({mode:'login',data:{}});toast('Account updated. Please sign in.')}catch(err){document.querySelector('#formError').textContent=err.message}finally{if(button)button.disabled=false}};
+window.__sendVerification=async()=>{try{const {req}=await import('../api/client.js');await req('/auth/send-verification',{method:'POST'});toast('Verification email queued')}catch(e){toast(e.message)}};

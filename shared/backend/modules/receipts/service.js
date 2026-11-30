@@ -2,6 +2,7 @@
 // Weekly statements are also emailed to each driver automatically (see sendWeeklyStatements).
 import fs from 'node:fs';
 import PDFDocument from 'pdfkit';
+import {checkinsFor} from '../checkins/times.js';
 import {db} from '../../db/index.js';
 import {fail} from '../http.js';
 import {TIMEZONE} from '../../config.js';
@@ -79,8 +80,8 @@ function receiptData(id){
       LEFT JOIN users du ON du.id=s.driver_id LEFT JOIN drivers d ON d.id=s.driver_id LEFT JOIN invoices i ON i.shipment_id=s.id
       WHERE s.id=?`).get(id);
   if(!s)throw fail(404,'Shipment not found');
-  if(s.status!=='Delivered')throw fail(409,'The receipt is ready once the delivery is complete');
-  const photos=listPhotos(id).filter(p=>['pickup','delivery','signature'].includes(p.kind));
+  if(!['Delivered','Returned'].includes(s.status))throw fail(409,'The receipt is ready once the delivery is complete');
+  const photos=listPhotos(id).filter(p=>['pickup','delivery','signature',...(s.status==='Returned'?['other']:[])].includes(p.kind));
   return {s,photos,stops:stopsOf(id),events:listEvents(id)};
 }
 
@@ -89,9 +90,10 @@ export function buildReceipt(id){
   const proof=k=>photos.find(p=>p.kind===k);
   const ontime=onTime(s);
   return render(doc=>{
-    header(doc,'Delivery receipt',`${s.id} · delivered ${when(s.arrived_at)}`);
+    header(doc,s.status==='Returned'?'Return receipt':'Delivery receipt',`${s.id} · delivered ${when(s.arrived_at)}`);
     rows(doc,[
       ['Customer',[s.store_name,s.store_address].filter(Boolean).join(', ')],
+      ['Customer reference',s.customer_ref],['Purchase order',s.po_number],
       ['Goods',`${s.goods} · ${s.pallets} pallet(s) · ${s.kg} kg`],
       ['From',s.pickup],
       ...stops.map((x,i)=>[`Stop ${i+1}`,`${x.address}${x.completed_at?` · done ${when(x.completed_at)}`:''}${x.recipient?` · received by ${x.recipient}`:''}`]),
@@ -103,6 +105,7 @@ export function buildReceipt(id){
       ['On time',ontime==null?null:ontime?'Yes, within the delivery window':'No, after the delivery window'],
       ['Received by',s.recipient],
       ['Delivery note',s.pod],
+      ['Alternative proof',s.proof_approved_by?`${s.proof_mode}: ${s.proof_reason} (approved by ${s.proof_approved_by})`:null],
       ['Invoice',s.invoice_number]
     ]);
 
@@ -129,6 +132,7 @@ export function buildReceipt(id){
       doc.y=y+124;
     }
 
+    const visits=checkinsFor(s.id);if(visits.length){section(doc,'Time on site');rows(doc,visits.map(v=>[v.place_key,`${when(v.arrived_at)} → ${when(v.departed_at)} · ${v.minutes} min · ${v.driver_name}`]))}
     section(doc,'History');
     for(const e of events){
       room(doc,14);
@@ -203,15 +207,15 @@ export async function sendWeeklyStatements(now=Date.now()){
   const week=previousWeek(localDate(now));
   if(!db.prepare('INSERT OR IGNORE INTO statement_runs(week) VALUES(?)').run(week).changes)return null;
   const {notify}=await import('../notifications/service.js');
-  const drivers=[];
+  const pending=[];
   for(const {id} of db.prepare("SELECT id FROM users WHERE role='driver' AND disabled=0").all()){
     const st=statement(loadActor(id),week);
     if(!st.payouts.length)continue;
-    drivers.push(id);
-    notify([id],{kind:'statement',title:`Your pay statement for the week of ${st.week}`,
-      body:`${st.payouts.length} job(s), ${money(st.earned)} earned, ${money(st.paidOut)} paid so far. The PDF statement is attached and in the My pay page.`,
-      attach:async()=>[{filename:`yyc-statement-${st.week}.pdf`,content:await buildStatement(id,week),contentType:'application/pdf'}]});
+    pending.push({id,st});
   }
-  db.prepare('UPDATE statement_runs SET drivers=? WHERE week=?').run(drivers.length,week);
-  return {week,drivers:drivers.length};
+  db.prepare('UPDATE statement_runs SET drivers=? WHERE week=?').run(pending.length,week);
+  setImmediate(()=>pending.forEach(({id,st})=>notify([id],{kind:'statement',title:`Your pay statement for the week of ${st.week}`,
+    body:`${st.payouts.length} job(s), ${money(st.earned)} earned, ${money(st.paidOut)} paid so far. The PDF statement is attached and in the My pay page.`,
+    attach:async()=>[{filename:`yyc-statement-${st.week}.pdf`,content:await buildStatement(id,week),contentType:'application/pdf'}]})));
+  return {week,drivers:pending.length};
 }

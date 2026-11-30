@@ -2,11 +2,15 @@
   "name": "yyc-platform",
   "version": "1.0.0",
   "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "start": "node scripts/start-all.js",
     "start:store": "node store-app/server.js",
     "start:driver": "node driver-app/server.js",
     "start:broker": "node broker-app/server.js",
+    "start:simulator": "node simulator-app/server.js",
     "migrate": "node shared/scripts/migrate.js",
     "seed": "node shared/scripts/seed.js",
     "setup": "node shared/scripts/setup.js",
@@ -14,16 +18,36 @@
     "backup": "node shared/scripts/backup.js",
     "restore": "node shared/scripts/restore.js",
     "cert": "node shared/scripts/cert.js",
-    "test": "node --test 'test/**/*.test.js'"
+    "test": "node --test --test-concurrency=1 'test/**/*.test.js'",
+    "test:browser": "node --test test/browser.cjs",
+    "audit:functions": "node scripts/audit-functions.js",
+    "test:coverage": "node --test --test-concurrency=1 --experimental-test-coverage --test-coverage-exclude='test/**' --test-coverage-exclude='node_modules/**' --test-coverage-exclude='shared/frontend/vendor/**' 'test/**/*.test.js'",
+    "test:unit": "node --test test/pure-core.test.js test/function-inventory.test.js test/live.test.js",
+    "test:unit:coverage": "node --test --experimental-test-coverage --test-coverage-functions=100 --test-coverage-include='shared/domain/**' --test-coverage-include='shared/backend/modules/pricing/policy.js' --test-coverage-include='shared/backend/modules/agreements/policy.js' --test-coverage-include='shared/backend/modules/checkins/policy.js' --test-coverage-include='shared/backend/modules/stops/policy.js' --test-coverage-include='shared/backend/modules/templates/policy.js' --test-coverage-include='shared/backend/modules/issues/policy.js' --test-coverage-include='shared/backend/modules/ratings/policy.js' --test-coverage-include='shared/frontend/js/offline-policy.js' --test-coverage-include='shared/frontend/js/navigation.js' --test-coverage-include='shared/frontend/js/ui/badge.js' --test-coverage-include='scripts/lib/**' --test-coverage-include='shared/frontend/js/live-policy.js' test/pure-core.test.js test/function-inventory.test.js test/live.test.js",
+    "test:production": "node --test test/production.test.mjs",
+    "test:pwa": "node --test test/pwa.browser.cjs",
+    "test:container": "node --test test/container.test.mjs"
   },
   "dependencies": {
-    "@fastify/jwt": "^8.0.0",
-    "argon2": "^0.31.0",
-    "better-sqlite3": "^11.0.0",
-    "fastify": "^4.29.1",
+    "@anthropic-ai/sdk": "^1.14.0",
+    "@fastify/jwt": "^10.2.9",
+    "argon2": "^0.45.2",
+    "better-sqlite3": "^13.2.0",
+    "bwip-js": "^4.11.4",
+    "fastify": "^5.12.8",
+    "ipaddr.js": "^2.5.0",
     "leaflet": "^1.9.4",
+    "maplibre-gl": "^6.20.0",
     "nanoid": "^5.0.0",
-    "nodemailer": "^6.10.1",
+    "nodemailer": "^10.6.1",
     "pdfkit": "^0.17.2"
+  },
+  "allowScripts": {
+    "argon2@0.45.2": true,
+    "better-sqlite3@13.2.0": true
+  },
+  "devDependencies": {
+    "acorn": "^8.19.0",
+    "fake-indexeddb": "^6.2.8"
   }
 }

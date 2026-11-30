@@ -16,7 +16,7 @@ const cents=c=>c==null?null:c/100;
 export function quoteHistory(s,actor){
   const show=q=>({
     version:q.version,
-    price:actor.role==='driver'?undefined:cents(q.price_cents),
+    price:actor.role==='driver'||actor.store_permission==='tracking'?undefined:cents(q.price_cents),
     rate:actor.role==='store'?undefined:cents(q.rate_cents),
     status:q.status,reason:q.reason,archived_at:q.archived_at
   });

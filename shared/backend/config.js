@@ -27,6 +27,8 @@ export const PUBLIC_URL={                                       // used in email
   store:process.env.STORE_PUBLIC_URL||'http://localhost:3001',
   driver:process.env.DRIVER_PUBLIC_URL||'http://localhost:3002',
   broker:process.env.BROKER_PUBLIC_URL||'http://localhost:3003'};
+if(PRODUCTION&&(!process.env.STORE_PUBLIC_URL||!process.env.DRIVER_PUBLIC_URL||!process.env.BROKER_PUBLIC_URL))
+  throw new Error('STORE_PUBLIC_URL, DRIVER_PUBLIC_URL, and BROKER_PUBLIC_URL must be set in production — email/SMS links will point to localhost otherwise');
 
 /** HTTPS: set HTTPS_KEY and HTTPS_CERT to PEM files (npm run cert makes a self-signed pair for testing). */
 export function httpsOptions(){

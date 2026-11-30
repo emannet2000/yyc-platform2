@@ -1,4 +1,4 @@
-import {trackShipment,reportPosition,fleet,simulateMove} from './service.js';
+import {selectTrackingJob,trackShipment,reportPosition,fleet,simulateMove} from './service.js';
 import {findVisible} from '../shipments/service.js';
 import {currentActor} from '../auth/service.js';
 import {send} from '../http.js';
@@ -10,12 +10,14 @@ import {send} from '../http.js';
  */
 export default async function trackingRoutes(app,{allowReport=false,allowFleet=false,allowDemo=false}){
   const auth={preHandler:[app.auth]};
-  app.get('/tracking/:id',auth,(req,reply)=>send(reply,()=>
-    trackShipment(findVisible(currentActor(req),req.params.id))));
-  if(allowReport)
-    app.post('/tracking/position',auth,(req,reply)=>send(reply,()=>reportPosition(currentActor(req),req.body)));
+  // Static routes must be registered before the parametric /tracking/:id to avoid being shadowed.
   if(allowFleet)
     app.get('/tracking/fleet',auth,(req,reply)=>send(reply,()=>fleet()));
+  app.get('/tracking/:id',auth,(req,reply)=>send(reply,()=>
+    trackShipment(findVisible(currentActor(req),req.params.id))));
+  if(allowReport)app.post('/tracking/select',auth,(req,reply)=>send(reply,()=>selectTrackingJob(currentActor(req),req.body?.shipmentId)));
+  if(allowReport)
+    app.post('/tracking/position',auth,(req,reply)=>send(reply,()=>reportPosition(currentActor(req),req.body)));
   if(allowDemo)
     app.post('/demo/advance',auth,(req,reply)=>send(reply,()=>simulateMove(req.body?.shipmentId)));
 }

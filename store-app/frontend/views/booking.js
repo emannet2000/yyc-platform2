@@ -10,6 +10,7 @@ const dayChecks=(sel=[])=>`<div class="row wrap" style="gap:10px">${DAYS.map((d,
 export async function render({actor}){
   const tomorrow=new Date(Date.now()+864e5).toLocaleDateString('en-CA');
   const saved=await api.templates.list();
+  const {req}=await import('/shared/js/api/client.js');const locations=await req('/locations');
   // "Book again" and saved bookings fill the form through this
   const p=JSON.parse(sessionStorage.getItem('yyc.prefill')||'{}');sessionStorage.removeItem('yyc.prefill');
   const v=k=>p[k]??'';
@@ -19,12 +20,16 @@ export async function render({actor}){
     <details style="margin-top:10px"><summary class="muted">Manage saved bookings</summary>
     ${saved.map(t=>`<form class="activity" style="display:block" onsubmit="window.__saveRepeat('${t.id}',event)">
       <b>${E(t.name)}</b> <small class="muted">${E(t.fields.pickup)} → ${E(t.fields.destination)} · ${E(t.fields.goods)}</small>
+      <details><summary>Edit saved booking details</summary>${[['pickup','Pickup'],['destination','Destination'],['goods','Goods'],['kg','Weight (kg)'],['pallets','Pallets'],['type','Truck type'],['window','Delivery window'],['receiver_name','Receiver'],['receiver_phone','Receiver phone'],['receiver_email','Receiver email']].map(([k,label])=>field(k==='window'?'timeWindow':k,label,'text','',t.fields[k]??'',false)).join('')}</details>
       <div style="margin:8px 0"><small class="muted">Book automatically every (2 days ahead):</small>${dayChecks(t.repeat_days)}</div>
+      ${(t.failures||[]).length?`<p class="notice">Repeat booking needs attention: ${t.failures.map(x=>`${E(x.service_date)}: ${E(x.error)}`).join('<br>')}</p>`:''}
       <button class="btn small light">Save repeat days</button> <button type="button" class="textbtn" style="color:#b14932" onclick="window.__deleteTemplate('${t.id}')">Delete</button></form>`).join('')}
     </details></div>`:''}
   <form class="card" style="max-width:820px;margin:auto" onsubmit="window.__book(event)">
     <p class="muted" style="margin-bottom:16px">Requesting as <b>${E(actor.name)}</b> · ${E(actor.email)}${actor.phone?' · '+E(actor.phone):''}${p.pickup?` · <b>filled from ${E(p._from||'a previous booking')}</b>`:''}</p>
+    <div class="grid2">${field('customer_ref','Customer reference','text','',v('customer_ref'),false)}${field('po_number','Purchase order','text','',v('po_number'),false)}</div>
     <h3>Route</h3>
+    ${locations.length?`<div class="row wrap">${locations.map(l=>`<span>${E(l.name)}: <button type="button" class="textbtn" onclick="window.__useLocation('${l.id}','pickup')">Use as pickup</button><button type="button" class="textbtn" onclick="window.__useLocation('${l.id}','destination')">Use as destination</button></span>`).join('')}</div>`:''}
     <div class="grid2">${field('pickup','Pickup address','text','Warehouse street, city',v('pickup'))}${field('destination','Delivery address','text','Street, city',v('destination')||actor.address||'')}
       ${field('requested_date','Pickup date','date','',tomorrow)}${select('timeWindow','Delivery window',['09:00–12:00','13:00–16:00','Flexible'],v('window'))}</div>
     <div class="field"><label for="stops">Extra stops on the way (optional, one address per line)</label>

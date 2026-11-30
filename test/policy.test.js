@@ -130,3 +130,27 @@ test('payloadError: pickup and delivery need their proof', ()=>{
   assert.match(payloadError('deliver',ship(),{...full,photo:undefined}),/photo/);
   assert.match(payloadError('deliver',ship(),{...full,signature:undefined}),/sign/);
 });
+
+test('quote amounts reject fractions, unsafe numbers, infinities and coercible non-money values',()=>{
+ for(const action of ['quote','requote']){
+  for(const amount of [0.1,1.5,Infinity,-Infinity,NaN,Number.MAX_SAFE_INTEGER+1,'Infinity','12.5',true,[100],{valueOf:()=>100},{valueOf:null,toString:null},null,undefined]){
+   assert.ok(payloadError(action,ship(),{priceCents:amount,rateCents:1}),`${action} price ${typeof amount}`);
+   assert.ok(payloadError(action,ship(),{priceCents:100,rateCents:amount}),`${action} rate ${typeof amount}`);
+  }
+  assert.equal(payloadError(action,ship(),{priceCents:'100',rateCents:'75'}),null);
+ }
+});
+test('malformed bodies and proof fields return validation errors without throwing',()=>{
+ for(const body of [null,[],1,'text',true])assert.ok(payloadError('quote',ship(),body));
+ const proof={photo:{dataUrl:'image'},signature:{dataUrl:'image'},pod:'At dock',recipient:'Sam'};
+ for(const field of ['pod','recipient'])for(const value of [1,true,[],{},null])assert.ok(payloadError('deliver',ship(),{...proof,[field]:value}));
+ assert.ok(payloadError('requote',ship(),{priceCents:100,rateCents:75,reason:{}}));
+});
+
+test('property: all generated fractional quote cents are rejected',()=>{
+ for(let i=1;i<=250;i++){
+  const value=i+0.25;
+  assert.ok(payloadError('quote',ship(),{priceCents:value,rateCents:1}));
+  assert.ok(payloadError('quote',ship(),{priceCents:1000,rateCents:value}));
+ }
+});

@@ -1,17 +1,22 @@
 // Addresses → map coordinates (geocoding), road routes, distance and ETA.
-// Uses OpenStreetMap's free services by default (Nominatim + OSRM). Both are cached in the database.
+// Geocoding: Nominatim (OpenStreetMap). Routing: Valhalla (truck-aware) with OSRM fallback.
 // GEO_OFFLINE=1 turns outside calls off: routes become straight lines and ETA uses an average speed.
+//
+// Valhalla (VALHALLA_URL) is the preferred router — it supports truck costing with height/weight/axle
+// constraints, bridge/tunnel avoidance, and hazmat. When VALHALLA_URL is set it is tried first.
+// ROUTER_URL (OSRM) is the fallback and the default when no Valhalla URL is configured.
 import {db} from '../../db/index.js';
 
 const GEOCODER_URL=process.env.GEOCODER_URL||'https://nominatim.openstreetmap.org/search';
+const VALHALLA_URL=process.env.VALHALLA_URL||'';          // e.g. http://localhost:8002  (self-hosted)
 const ROUTER_URL=process.env.ROUTER_URL||'https://router.project-osrm.org/route/v1/driving';
 const OFFLINE=process.env.GEO_OFFLINE==='1';
 const USER_AGENT='yyc-platform/1.0';
 const AVG_SPEED_KMH=50;          // used when no road route is available
 const ROAD_FACTOR=1.3;           // straight-line distance × this ≈ road distance
 
-const valid=(lat,lng)=>Number.isFinite(lat)&&Number.isFinite(lng)&&Math.abs(lat)<=90&&Math.abs(lng)<=180;
-export const isPoint=p=>!!p&&valid(Number(p.lat),Number(p.lng));
+import {isPoint} from '../../../domain/geo.js';
+export {isPoint} from '../../../domain/geo.js';
 
 /** Distance in metres between two {lat,lng} points, as the crow flies. */
 export function haversine(a,b){
@@ -21,8 +26,8 @@ export function haversine(a,b){
   return 2*R*Math.asin(Math.sqrt(h));
 }
 
-async function getJson(url,ms=5000){
-  const res=await fetch(url,{headers:{'User-Agent':USER_AGENT,Accept:'application/json'},signal:AbortSignal.timeout(ms)});
+async function getJson(url,ms=5000,opts={}){
+  const res=await fetch(url,{headers:{'User-Agent':USER_AGENT,Accept:'application/json',...(opts.headers||{})},signal:AbortSignal.timeout(ms),...(opts.body?{method:'POST',body:opts.body}:{})});
   if(!res.ok)throw new Error('HTTP '+res.status);
   return res.json();
 }
@@ -59,24 +64,86 @@ export async function geocode(address){
   return null;
 }
 
-/** Road route from → (via…) → to: {distance_m, duration_s, geometry:[[lat,lng],...], method:'road'|'straight-line'}. */
-export async function route(from,to,{geometry=true,via=[]}={}){
+/**
+ * Truck profile options (all optional):
+ *   height_m, length_m, width_m, weight_t (gross vehicle weight in metric tonnes),
+ *   axle_load_t (per-axle weight in metric tonnes),
+ *   hazmat (boolean)
+ *
+ * When VALHALLA_URL is set, these are forwarded to Valhalla's truck costing model.
+ * Without Valhalla, truck constraints are ignored and OSRM car routing is used.
+ */
+async function routeValhalla(pts,{geometry=true,truck={}}={}){
+  const locations=pts.map(p=>({lon:Number(p.lng),lat:Number(p.lat),type:'break'}));
+  const costing='truck';
+  const costing_options={truck:{
+    ...(truck.height_m!=null?{height:Number(truck.height_m)}:{}),
+    ...(truck.length_m!=null?{length:Number(truck.length_m)}:{}),
+    ...(truck.width_m!=null?{width:Number(truck.width_m)}:{}),
+    ...(truck.weight_t!=null?{weight:Number(truck.weight_t)}:{}),
+    ...(truck.axle_load_t!=null?{axle_load:Number(truck.axle_load_t)}:{}),
+    ...(truck.hazmat?{hazmat:true}:{})
+  }};
+  const body=JSON.stringify({locations,costing,costing_options,...(geometry?{shape_match:'walk_or_snap'}:{})});
+  const url=VALHALLA_URL.replace(/\/$/,'')+'/route';
+  const data=await getJson(url,8000,{headers:{'Content-Type':'application/json'},body});
+  const leg=data.trip?.legs?.[0];if(!leg)throw new Error('No route returned');
+  const summary=data.trip.summary;
+  let geo=null;
+  if(geometry&&leg.shape){
+    // Valhalla encoded polyline (precision 6)
+    geo=decodePolyline6(leg.shape);
+  }
+  return {distance_m:Math.round(summary.length*1000),duration_s:Math.round(summary.time),geometry:geo,method:'road'};
+}
+
+async function routeOSRM(pts,{geometry=true}={}){
+  const url=`${ROUTER_URL}/${pts.map(p=>`${p.lng},${p.lat}`).join(';')}?overview=${geometry?'simplified':'false'}&geometries=geojson`;
+  const r=(await getJson(url,6000)).routes?.[0];
+  if(!r)throw new Error('No route returned');
+  const geo=geometry?r.geometry.coordinates.map(([lng,lat])=>[+lat.toFixed(5),+lng.toFixed(5)]):null;
+  return {distance_m:r.distance,duration_s:r.duration,geometry:geo,method:'road'};
+}
+
+/** Valhalla uses precision-6 encoded polyline. */
+function decodePolyline6(encoded){
+  let index=0,lat=0,lng=0;const coords=[];
+  while(index<encoded.length){
+    let shift=0,result=0,byte;
+    do{byte=encoded.charCodeAt(index++)-63;result|=(byte&0x1f)<<shift;shift+=5}while(byte>=0x20);
+    lat+=result&1?~(result>>1):(result>>1);
+    shift=0;result=0;
+    do{byte=encoded.charCodeAt(index++)-63;result|=(byte&0x1f)<<shift;shift+=5}while(byte>=0x20);
+    lng+=result&1?~(result>>1):(result>>1);
+    coords.push([+(lat/1e6).toFixed(5),+(lng/1e6).toFixed(5)]);
+  }
+  return coords;
+}
+
+/** Road route from → (via…) → to: {distance_m, duration_s, geometry:[[lat,lng],...], method:'road'|'straight-line'}.
+ *  truck: optional {height_m, length_m, width_m, weight_t, axle_load_t, hazmat} — forwarded to Valhalla when configured. */
+export async function route(from,to,{geometry=true,via=[],truck={}}={}){
   const pts=[from,...via.filter(isPoint),to];
-  const key=pts.flatMap(p=>[p.lat,p.lng]).map(n=>Number(n).toFixed(3)).join(',')+(geometry?':g':'');
+  const truckKey=Object.keys(truck).length?':'+JSON.stringify(truck):'';
+  const key=pts.flatMap(p=>[p.lat,p.lng]).map(n=>Number(n).toFixed(3)).join(',')+(geometry?':g':'')+truckKey;
   const hit=db.prepare('SELECT * FROM route_cache WHERE key=?').get(key);
   if(hit)return {distance_m:hit.distance_m,duration_s:hit.duration_s,geometry:hit.geometry?JSON.parse(hit.geometry):null,method:'road'};
   if(!OFFLINE){
-    try{
-      const url=`${ROUTER_URL}/${pts.map(p=>`${p.lng},${p.lat}`).join(';')}?overview=${geometry?'simplified':'false'}&geometries=geojson`;
-      const r=(await getJson(url,6000)).routes?.[0];
-      if(r){
-        const geo=geometry?r.geometry.coordinates.map(([lng,lat])=>[+lat.toFixed(5),+lng.toFixed(5)]):null;
+    // Try Valhalla first (truck-aware), fall back to OSRM.
+    const routers=[
+      ...(VALHALLA_URL?[()=>routeValhalla(pts,{geometry,truck})]:[]),
+      ()=>routeOSRM(pts,{geometry})
+    ];
+    for(const router of routers){
+      try{
+        const r=await router();
         db.prepare('INSERT OR REPLACE INTO route_cache(key,distance_m,duration_s,geometry) VALUES(?,?,?,?)')
-          .run(key,r.distance,r.duration,geo?JSON.stringify(geo):null);
-        return {distance_m:r.distance,duration_s:r.duration,geometry:geo,method:'road'};
-      }
-    }catch{/* fall through to the estimate */}
+          .run(key,r.distance_m,r.duration_s,r.geometry?JSON.stringify(r.geometry):null);
+        return r;
+      }catch{/* try next router */}
+    }
   }
+  // Straight-line estimate when all routers fail or offline.
   let d=0;for(let i=1;i<pts.length;i++)d+=haversine(pts[i-1],pts[i])*ROAD_FACTOR;
   return {distance_m:d,duration_s:d/(AVG_SPEED_KMH/3.6),geometry:geometry?pts.map(p=>[p.lat,p.lng]):null,method:'straight-line'};
 }
@@ -89,7 +156,8 @@ const pending=new Map();
 export function ensureShipmentGeo(s){
   const stops=stopsOf(s.id);
   if(s.pickup_lat!=null&&s.dest_lat!=null&&s.route_geometry&&stops.every(x=>x.lat!=null))return Promise.resolve(s);
-  if(pending.has(s.id))return pending.get(s.id);
+  const pendingKey=s.id+'|'+s.pickup+'|'+s.destination+'|'+(s.updated_at||'');
+  if(pending.has(pendingKey))return pending.get(pendingKey);
   const p=(async()=>{
     const next={...s};
     if(next.pickup_lat==null){const g=await geocode(s.pickup);if(g){next.pickup_lat=g.lat;next.pickup_lng=g.lng}}
@@ -99,15 +167,18 @@ export function ensureShipmentGeo(s){
     }
     if(next.dest_lat==null){const g=await geocode(s.destination);if(g){next.dest_lat=g.lat;next.dest_lng=g.lng}}
     if(next.pickup_lat!=null&&next.dest_lat!=null&&!next.route_geometry){
-      const r=await route({lat:next.pickup_lat,lng:next.pickup_lng},{lat:next.dest_lat,lng:next.dest_lng},{via:stops});
+      // Use truck dimensions from fleet profile if available.
+      const profile=db.prepare('SELECT * FROM fleet_profiles WHERE driver_id=?').get(s.driver_id||s.offered_to||'');
+      const truck=profile?{height_m:profile.height_m??null,length_m:profile.length_m??null,width_m:profile.width_m??null,weight_t:profile.weight_t??null,axle_load_t:profile.axle_load_t??null}:{};
+      const r=await route({lat:next.pickup_lat,lng:next.pickup_lng},{lat:next.dest_lat,lng:next.dest_lng},{via:stops,truck});
       if(r.method==='road'){   // only keep real road routes; the straight-line estimate is recomputed each time
         next.route_distance_m=r.distance_m;next.route_duration_s=r.duration_s;next.route_geometry=JSON.stringify(r.geometry);
       }
     }
     db.prepare(`UPDATE shipments SET pickup_lat=?,pickup_lng=?,dest_lat=?,dest_lng=?,route_distance_m=?,route_duration_s=?,route_geometry=?
-      WHERE id=?`).run(next.pickup_lat,next.pickup_lng,next.dest_lat,next.dest_lng,next.route_distance_m,next.route_duration_s,next.route_geometry,s.id);
+      WHERE id=? AND pickup=? AND destination=?`).run(next.pickup_lat,next.pickup_lng,next.dest_lat,next.dest_lng,next.route_distance_m,next.route_duration_s,next.route_geometry,s.id,s.pickup,s.destination);
     return next;
-  })().catch(()=>s).finally(()=>pending.delete(s.id));
-  pending.set(s.id,p);
+  })().catch(()=>s).finally(()=>pending.delete(pendingKey));
+  pending.set(pendingKey,p);
   return p;
 }

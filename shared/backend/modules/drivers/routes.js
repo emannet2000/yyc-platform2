@@ -1,4 +1,4 @@
-import {listDrivers,approveDriver,getAvailability,setAvailability} from './service.js';
+import {listDrivers,approveDriver,rejectDriver,getAvailability,setAvailability} from './service.js';
 import {driverScore} from '../ratings/service.js';
 import {findVisible} from '../shipments/service.js';
 import {currentActor} from '../auth/service.js';
@@ -20,4 +20,5 @@ export default async function driverRoutes(app,{self=false}={}){
     return listDrivers(req.query.shipment?findVisible(currentActor(req),req.query.shipment):null);
   }));
   app.post('/drivers/:id/approve',{preHandler:[app.auth]},(req,reply)=>send(reply,()=>{brokerOnly(req);return approveDriver(req.params.id)}));
+  app.post('/drivers/:id/reject',{preHandler:[app.auth]},(req,reply)=>send(reply,()=>{brokerOnly(req);return rejectDriver(req.params.id,req.body)}));
 }

@@ -11,7 +11,7 @@ const nativeGeo=(()=>{
   try{return C?.isNativePlatform?.()&&C.isPluginAvailable?.('BackgroundGeolocation')?C.registerPlugin('BackgroundGeolocation'):null}catch{return null}
 })();
 export const native=!!nativeGeo;
-let nativeWatch=null;
+let nativeWatch=null,nativeStarting=false,generation=0;
 
 const SEND_EVERY_MS=10000;   // at most one point every 10 s...
 const SEND_IF_MOVED_M=40;    // ...unless the truck moved this far
@@ -33,17 +33,19 @@ async function maybeSend(force=false){
   if(!last||sending)return;
   if(!force&&lastSent&&Date.now()-lastSent.at<SEND_EVERY_MS&&moved(lastSent,last)<SEND_IF_MOVED_M)return;
   sending=true;
-  const p={...last};
+  const p={...last},run=generation;
   try{
     const r=await api.tracking.report({lat:p.lat,lng:p.lng,accuracy:p.accuracy,speed:p.speed,heading:p.heading});
+    if(run!==generation)return;
     if(r.skipped){clearTimeout(retryTimer);retryTimer=setTimeout(()=>maybeSend(true),5000)}  // sent too soon after the last one
     else lastSent={...p,at:Date.now()};
     set('sharing');
   }catch(err){
+    if(run!==generation)return;
     if(err.status===409){stop();set('nojob','No active job, so your location is not shared.')}
     else if(err.status===422)set('weak','GPS signal is weak. Waiting for a better fix…');
     else set('offline','Could not reach YYC. Will retry.');
-  }finally{sending=false}
+  }finally{if(run===generation)sending=false}
 }
 
 function onPos(pos,force=false){
@@ -59,22 +61,27 @@ const OPTS={enableHighAccuracy:true,maximumAge:5000,timeout:30000};
 
 /** Native app: background location with a persistent notification, so the OS keeps it running. */
 async function startNative(){
+  const run=generation;nativeStarting=true;
   set('waiting','Waiting for GPS…');
   try{
-    nativeWatch=await nativeGeo.addWatcher({backgroundTitle:'YYC Driver is sharing your location',
+    const id=await nativeGeo.addWatcher({backgroundTitle:'YYC Driver is sharing your location',
       backgroundMessage:'Only while you have an active delivery. Open the app to stop.',
       requestPermissions:true,stale:false,distanceFilter:SEND_IF_MOVED_M},
     (loc,err)=>{
+      if(run!==generation)return;
       if(err){
-        if(err.code==='NOT_AUTHORIZED'){stopNative();set('denied','Location is blocked. Allow "Always" location for YYC Driver in your phone settings.')}
+        if(err.code==='NOT_AUTHORIZED'){stop();set('denied','Location is blocked. Allow "Always" location for YYC Driver in your phone settings.')}
         else set('weak','Looking for GPS signal…');
         return;
       }
       onPos({coords:{latitude:loc.latitude,longitude:loc.longitude,accuracy:loc.accuracy,speed:loc.speed,heading:loc.bearing}});
     });
+    if(run!==generation){await nativeGeo.removeWatcher({id}).catch(()=>{});return}
+    nativeWatch=id;
     // The plugin only reports movement; resend the last fix every 30 s so a parked truck still shows as live.
     heartbeat=setInterval(()=>{if(last&&(!lastSent||Date.now()-lastSent.at>25000))maybeSend(true)},30000);
-  }catch(e){nativeWatch=null;set('unsupported','Could not start background location: '+(e.message||e))}
+  }catch(e){if(run===generation){nativeWatch=null;set('unsupported','Could not start background location: '+(e.message||e))}}
+  finally{if(run===generation)nativeStarting=false}
 }
 function stopNative(){
   if(nativeWatch!=null)nativeGeo.removeWatcher({id:nativeWatch}).catch(()=>{});
@@ -83,15 +90,18 @@ function stopNative(){
 
 /** Start sharing (or, if already sharing, send the current position now, e.g. when a new job starts). */
 export function start(){
+  if(nativeStarting)return;
   if(watchId!=null||nativeWatch!=null){if(last)maybeSend(true);return}
+  generation++;
   if(nativeGeo)return void startNative();
   if(!('geolocation' in navigator))return set('unsupported','This browser has no GPS access.');
   if(!window.isSecureContext)return set('insecure','Location needs a secure (https://) address.');
   set('waiting','Waiting for GPS…');
+  const run=generation;
+  watchId=navigator.geolocation.watchPosition(p=>{if(run===generation)onPos(p)},e=>{if(run===generation)onErr(e)},OPTS);
   lockScreenOn();
-  watchId=navigator.geolocation.watchPosition(p=>onPos(p),onErr,OPTS);
   // The watch only fires when the phone moves; ask again every 30 s so a parked truck still shows as live.
-  heartbeat=setInterval(()=>navigator.geolocation.getCurrentPosition(p=>onPos(p,!lastSent||Date.now()-lastSent.at>25000),()=>{},OPTS),30000);
+  heartbeat=setInterval(()=>navigator.geolocation.getCurrentPosition(p=>{if(run===generation)onPos(p,!lastSent||Date.now()-lastSent.at>25000)},()=>{},OPTS),30000);
 }
 
 // A locked phone stops sending location from a web page, so keep the screen on while sharing (Wake Lock API).
@@ -100,11 +110,16 @@ let wake=null;
 export const keepAwake={supported:'wakeLock' in navigator&&!nativeGeo,background:!!nativeGeo,get on(){return !!wake}};
 async function lockScreenOn(){
   if(!keepAwake.supported||wake||document.visibilityState!=='visible'||watchId==null)return;
-  try{wake=await navigator.wakeLock.request('screen');wake.addEventListener('release',()=>{wake=null;subs.forEach(f=>f(status()))});subs.forEach(f=>f(status()))}catch{}
+  const run=generation;
+  try{const lock=await navigator.wakeLock.request('screen');
+    if(run!==generation||watchId==null){await lock.release().catch(()=>{});return}
+    wake=lock;lock.addEventListener('release',()=>{if(wake===lock)wake=null;subs.forEach(f=>f(status()))});subs.forEach(f=>f(status()))
+  }catch{}
 }
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')lockScreenOn()});
 
 export function stop(){
+  generation++;nativeStarting=false;sending=false;last=null;lastSent=null;
   wake?.release().catch(()=>{});wake=null;
   if(watchId!=null)navigator.geolocation.clearWatch(watchId);
   stopNative();

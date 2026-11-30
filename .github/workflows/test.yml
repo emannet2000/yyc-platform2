@@ -8,7 +8,7 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -17,3 +17,13 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+      - run: npm run test:production
+      - name: Browser and mobile PWA acceptance
+        run: |
+          browser_bin="$(command -v chromium || command -v google-chrome)"
+          test -n "$browser_bin"
+          CHROME_BIN="$browser_bin" npm run test:pwa
+          CHROME_BIN="$browser_bin" npm run test:browser
+      - run: npm audit --omit=dev --audit-level=high
+      - run: docker build -t yyc-platform:release-check .
+      - run: npm run test:container

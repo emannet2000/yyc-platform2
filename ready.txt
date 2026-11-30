@@ -1,0 +1,12 @@
+Ready for staging and a controlled pilot with Flor. Production sign-off is still pending live verification.
+
+Verified locally:
+
+- 290 regression tests passed.
+- Production workflow, permissions, HTTPS, backup restoration, and container persistence passed.
+- Mobile PWA and full browser workflows passed.
+- Dependency audit: zero reported vulnerabilities.
+
+Before Flor uses it for daily operations, deploy these changes and verify the real domains, certificates, email delivery, off-site backups, and uptime alerts.
+
+Render isn’t connected here, so those live checks remain unfinished.

@@ -5,7 +5,7 @@ import {send} from '../http.js';
 
 export default async function eventRoutes(app){
   app.get('/shipments/:id/events',{preHandler:[app.auth]},(req,reply)=>send(reply,()=>{
-    const s=findVisible(currentActor(req),req.params.id);
-    return listEvents(s.id);
+    const actor=currentActor(req),s=findVisible(actor,req.params.id);
+    return listEvents(s.id,actor);
   }));
 }

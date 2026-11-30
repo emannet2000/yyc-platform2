@@ -13,5 +13,5 @@ export async function render(){
     ${d.docProblem?`<p style="color:#b14932;margin-top:8px"><b>${E(d.docProblem)}</b>: no new jobs until renewed.</p>`:''}
     ${docs.missing.length?`<p class="notice">Missing: ${docs.missing.map(E).join(', ')}</p>`:''}
     <h3 style="margin-top:14px">Documents</h3>${docList(docs.items,{canVerify:true})}
-    ${d.approved?'':`<button class="btn" style="margin-top:12px" onclick="window.__approve('${d.id}')">Approve driver</button>`}</div>`).join('')}`;
+    ${d.approved?'':`<div class="row" style="margin-top:12px;gap:8px"><button class="btn" onclick="window.__approve('${d.id}')">Approve driver</button><button class="btn light" onclick="window.__rejectDriver('${d.id}')">Reject</button></div>`}</div>`).join('')}`;
 }

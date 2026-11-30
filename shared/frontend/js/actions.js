@@ -1,6 +1,7 @@
 // Button and form handlers used by the views' onclick/onsubmit attributes (window.__xxx).
+import {enqueue,canQueue,pending,flush,retry,discard,exportWork} from './offline.js';
 import {api} from './api.js';
-import {reqBlob} from './api/client.js';
+import {req,reqBlob} from './api/client.js';
 import {session} from './session.js';
 import {mount} from './app.js';
 import {toast} from './ui/toast.js';
@@ -35,16 +36,20 @@ let openSeq=0;   // only the latest open request may draw the drawer (a slow old
 async function openCase(id){
   const seq=++openSeq;
   const actor=session.state.actor;
-  const [s,quotes,issues,reasons,drivers,photos]=await Promise.all([
+  const [s,quotes,issues,reasons,drivers,photos,messages,advanced]=await Promise.all([
     api.shipments.get(id),api.quotes.forShipment(id),api.issues.forShipment(id),api.issues.reasons(),
-    actor.role==='broker'?api.drivers.list(id):[],api.photos.forShipment(id)
+    actor.role==='broker'?api.drivers.list(id):[],api.photos.forShipment(id),req(`/shipments/${id}/messages`),req(`/shipments/${id}/advanced`)
   ]);
   // Broker quoting: a suggested price from distance, load and past jobs
   const suggestion=actor.role==='broker'&&(s.allowedActions||[]).some(a=>a==='quote'||a==='requote')
     ?await api.pricing.suggest(id).catch(()=>null):null;
+  // AI reassignment suggestions when shipment needs a driver
+  let reassign=null;
+  if(actor.role==='broker'&&['Ready to assign','Offered'].includes(s.status))
+    reassign=await req('/ai/reassign',{method:'POST',body:{shipmentId:id}}).catch(()=>null);
   if(seq!==openSeq)return;
   openId=id;
-  overlay().innerHTML=caseView(s,actor,{quotes,issues,reasons,drivers,photos,suggestion});
+  overlay().innerHTML=caseView(s,actor,{quotes,issues,reasons,drivers,photos,suggestion,messages,advanced,reassign});
 }
 
 /* Live: when someone else changes a delivery this user can see, tell them and refresh the screen —
@@ -55,7 +60,7 @@ document.addEventListener('input',touched,true);
 document.addEventListener('change',touched,true);
 live.on('shipment',ev=>{
   const me=session.state.actor;
-  if(!me||ev.actorId===me.id)return;            // our own actions already refreshed the screen
+  if(!me||ev.actorId===(me.user_id||me.id))return;            // our own actions already refreshed the screen
   // (the bell's notification shows the message; here we only refresh what's on screen)
   const busy=()=>Date.now()-dirtyAt<60000||document.activeElement?.matches?.('input,select,textarea');
   if(busy())return;
@@ -70,16 +75,18 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&openId)window.__clo
 window.__act=(id,action,e)=>{
   if(NEEDS_INPUT.includes(action)&&!e)return window.__open(id); // needs details: show the form in the drawer
   return run(e,async()=>{
-    const {photo:_file,...f}=e?formData(e):{};
+    const {photo:_file,timeWindow,...f}=e?formData(e):{};
+    if(timeWindow!==undefined)f.window=timeWindow;
     const photo=e?await photoFromForm(e.target,lastFix()):null;   // proof photo, stamped with where it was taken
     const sig=e?signatureFromForm(e.target):undefined;
     if(sig===null)throw new Error('Ask the receiver to sign in the box first');
     const payload=action==='quote'||action==='requote'
       ?{priceCents:Math.round(Number(f.price)*100),rateCents:Math.round(Number(f.rate)*100),reason:f.reason}
       :{...f,...(photo?{photo}:{}),...(sig?{signature:{dataUrl:sig}}:{})};
-    await api.shipments.action(id,action,payload);
+    const result=session.state.actor?.role==='driver'&&canQueue(`/shipments/${id}/${action}`)?await enqueue(`/shipments/${id}/${action}`,payload):await api.shipments.action(id,action,payload);
+    if(['deliver','confirm-return','fail-delivery'].includes(action))gps.stop();
     if(action==='accept-job'||action==='pickup')gps.start();   // driver: share location from the moment the job is theirs
-    toast(`${ACTION_LABELS[action]||action}: done`);
+    toast(result?.queued?'Saved on this device. Waiting to sync.':`${ACTION_LABELS[action]||action}: done`);
     if(action==='decline')openId=null; // the driver can no longer see a declined offer
     await refresh();
   });
@@ -101,6 +108,12 @@ window.__book=e=>run(e,async()=>{
 window.__approve=id=>run(null,async()=>{
   await api.drivers.approve(id);
   toast('Driver approved');
+  await refresh();
+});
+window.__rejectDriver=(id,reason)=>run(null,async()=>{
+  if(!reason){reason=window.prompt('Reason for rejection (sent to driver):');if(!reason)return}
+  await api.drivers.reject(id,reason);
+  toast('Driver notified');
   await refresh();
 });
 
@@ -164,6 +177,11 @@ window.__setBrokerActive=(id,on)=>run(null,async()=>{
   toast(on?'Account enabled':'Account disabled. They are signed out.');
   await refresh();
 });
+window.__resolveError=(id)=>run(null,async()=>{
+  await req('/error-alerts/'+id+'/resolve',{method:'POST'});
+  toast('Marked resolved.');
+  await refresh();
+});
 
 /** Copy the public tracking link (for the person receiving the goods). */
 window.__copyLink=(url)=>run(null,async()=>{
@@ -196,7 +214,7 @@ window.__openPdf=path=>{
 const prefill=(fields,from)=>{sessionStorage.setItem('yyc.prefill',JSON.stringify({...fields,_from:from}));window.__close?.();window.__nav('booking')};
 window.__bookAgain=id=>run(null,async()=>{
   const s=await api.shipments.get(id);
-  prefill({pickup:s.pickup,destination:s.destination,goods:s.goods,pallets:s.pallets,kg:s.kg,type:s.type,window:s.window,unloading:s.unloading,notes:s.notes,
+  prefill({customer_ref:s.customer_ref,po_number:s.po_number,pickup:s.pickup,destination:s.destination,goods:s.goods,pallets:s.pallets,kg:s.kg,type:s.type,window:s.window,unloading:s.unloading,notes:s.notes,
     receiver_name:s.receiver_name,receiver_phone:s.receiver_phone,receiver_email:s.receiver_email,
     pickup_lat:s.pickup_lat,pickup_lng:s.pickup_lng,dest_lat:s.dest_lat,dest_lng:s.dest_lng,stops:(s.stops||[]).map(x=>x.address)},s.id);
 });
@@ -206,7 +224,8 @@ window.__useTemplate=id=>run(null,async()=>{
 });
 window.__saveRepeat=(id,e)=>run(e,async()=>{
   const days=new FormData(e.target).getAll('repeat_days').map(Number);
-  await api.templates.update(id,{repeat_days:days});
+  const fields=Object.fromEntries([...new FormData(e.target)].filter(([k])=>k!=='repeat_days').map(([k,v])=>[k==='timeWindow'?'window':k,v]));
+  await api.templates.update(id,{repeat_days:days,fields});
   toast(days.length?'Repeat days saved. Requests are created 2 days ahead.':'Repeat turned off');
   await mount();
 });
@@ -257,9 +276,56 @@ window.__completeStop=(id,stopId,e)=>run(e,async()=>{
   const {photo:_f,...f}=formData(e);
   const photo=await photoFromForm(e.target,lastFix());
   if(!photo)throw new Error('Take a photo of the goods left at this stop');
-  await api.stops.complete(id,stopId,{...f,photo});
-  toast('Stop completed');await refresh();
+  const result=await enqueue(`/shipments/${id}/stops/${stopId}/complete`,{...f,photo});
+  toast(result?.queued?'Stop saved on this device. Waiting to sync.':'Stop completed');await refresh();
 });
 
 /* Price suggestion fills the quote form */
 window.__useSuggestion=(btn,price,rate)=>{const f=btn.closest('form');f.price.value=price;f.rate.value=rate;window.__margin(f)};
+
+window.__retryNotice=(id,notice)=>run(null,async()=>{await req(`/shipments/${id}/receiver-notices/${notice}/retry`,{method:'POST'});toast('Message queued');await refresh()});
+window.__selectTracking=id=>run(null,async()=>{await req('/tracking/select',{method:'POST',body:{shipmentId:id}});gps.start();await refresh()});
+window.__settleException=(id,e)=>run(e,async()=>{const f=formData(e);await req(`/shipments/${id}/settle`,{method:'POST',body:{priceCents:Math.round(Number(f.price)*100),rateCents:Math.round(Number(f.rate)*100),reason:f.reason}});toast('Settlement recorded');await refresh()});
+
+window.__flushQueue=()=>run(null,async()=>{await flush();await mount()});
+window.__retryQueue=id=>run(null,async()=>{await retry(id);await mount()});
+window.__discardQueue=id=>run(null,async()=>{if(confirm('Remove this saved action and its evidence from this device? Export it first if you need to keep a copy.')){await discard(id);await mount()}});
+window.__exportQueue=id=>run(null,async()=>{const row=(await pending()).find(x=>x.id===id);if(!row)return;const url=URL.createObjectURL(new Blob([exportWork(row)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='yyc-pending-'+id+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),5000)});
+
+window.__arrive=(id,place)=>run(null,async()=>{const result=await enqueue(`/shipments/${id}/check-in`,{place,...lastFix()});toast(result?.queued?'Arrival saved on this device':'Arrival recorded');await refresh()});
+
+const esc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+function aiOffline(el,retryFn){el.innerHTML=`<small class="muted">AI unavailable. <button class="textbtn" style="font-size:11px;padding:2px 4px" onclick="(${retryFn.toString()})(this.closest('[id]').id)">Retry</button></small>`}
+
+window.__aiQuote=async(shipmentId,containerId)=>{
+  const el=document.getElementById(containerId);if(!el)return;
+  el.innerHTML='<small class="muted">Asking AI…</small>';
+  try{
+    const r=await req('/ai/quote-suggestion',{method:'POST',body:{shipmentId}});
+    if(r?.unavailable||!r?.ai){aiOffline(el,id=>window.__aiQuote(shipmentId,id));return}
+    const {explanation,confidence,flags}=r.ai;
+    const confColor={high:'#2a7a4b',medium:'#c9a24a',low:'#b14932'}[confidence]||'#666';
+    el.innerHTML=`<div class="notice" style="margin:4px 0 8px"><b style="color:${confColor}">AI · ${esc(confidence)} confidence</b><br>${esc(explanation)}${flags?.length?`<br><small class="muted">Note: ${flags.map(f=>esc(f)).join(' · ')}</small>`:''}</div>`;
+  }catch{aiOffline(el,id=>window.__aiQuote(shipmentId,id))}
+};
+
+window.__aiClaimReview=async(claimId,containerId)=>{
+  const el=document.getElementById(containerId);if(!el)return;
+  el.innerHTML='<small class="muted">Asking AI…</small>';
+  try{
+    const r=await req('/ai/claim-review',{method:'POST',body:{claimId}});
+    if(r?.unavailable||!r?.ai){aiOffline(el,id=>window.__aiClaimReview(claimId,id));return}
+    const ai=r.ai;
+    el.innerHTML=`<div class="notice" style="margin:4px 0 8px"><b>AI review</b><br>${esc(ai.summary)}${ai.suggestedCents?`<br><span class="tag amber">Suggested approval: $${(ai.suggestedCents/100).toFixed(0)}</span>`:''}</div>`;
+  }catch{aiOffline(el,id=>window.__aiClaimReview(claimId,id))}
+};
+
+window.__aiDispatch=async(planId,containerId)=>{
+  const el=document.getElementById(containerId);if(!el)return;
+  el.innerHTML='<small class="muted">Asking AI…</small>';
+  try{
+    const r=await req('/ai/dispatch-narrative',{method:'POST',body:{planId}});
+    if(r?.unavailable||!r?.narrative){aiOffline(el,id=>window.__aiDispatch(planId,id));return}
+    el.innerHTML=`<div class="notice" style="margin:8px 0"><b>AI summary</b><br>${esc(r.narrative)}</div>`;
+  }catch{aiOffline(el,id=>window.__aiDispatch(planId,id))}
+};

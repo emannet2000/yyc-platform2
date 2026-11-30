@@ -1,0 +1,1 @@
+export {riskView as render} from '/shared/js/advanced-views.js';

@@ -21,17 +21,20 @@ gps.onChange(st=>{const el=document.querySelector('#gps');if(el){el.className='g
 
 export async function render({actor}){
   const list=await api.shipments.list();
-  const active=list.find(s=>s.driver_id&&['Assigned','In transit'].includes(s.status));
+  const jobs=list.filter(s=>s.driver_id&&['Assigned','In transit','Returning','Delivery failed'].includes(s.status));
+  const active=jobs.find(s=>['In transit','Returning','Delivery failed'].includes(s.status))||jobs.find(s=>s.active_tracking)||(jobs.length===1?jobs[0]:null);
   const offers=list.filter(s=>s.status==='Offered').length;
-  if(active)setTimeout(()=>gps.start(),0);   // start sharing automatically during a job
+  if(active&&active.status!=='Delivery failed')setTimeout(()=>gps.start(),0);   // start sharing automatically during a job
   const st=gps.status();
   return `<div class="heading"><div><h1>On the road.</h1><p>Your current delivery.</p></div></div>
   ${approvalNotice(actor)}
+  ${jobs.length>1?`<div class="card"><h2>Select current job</h2>${jobs.map(s=>`<button class="btn small light" onclick="window.__selectTracking('${s.id}')">${E(s.id)} · ${E(s.status)}</button>`).join('')}</div>`:''}
   ${active?`<div class="card"><div class="row between"><b>${E(active.id)}</b>${badge(active.status)}</div>
+    ${active.pending_sync?'<p class="notice">Saved locally — waiting for YYC to confirm.</p>':''}
     <h2 style="margin-top:12px">${E(active.pickup)} → ${E(active.destination)}</h2>
     <p class="muted">${E(active.goods)} · ${active.pallets} pallets · ${active.kg} kg · ${E(active.window||'')}</p>
     ${active.notes?`<p><small>Note: ${E(active.notes)}</small></p>`:''}
-    <p style="margin-top:8px">You earn <b>${money(active.rate)}</b> · Next stop: <b>${active.status==='Assigned'?'pickup':'delivery'}</b></p>
+    <p style="margin-top:8px">You earn <b>${money(active.rate)}</b> · Next stop: <b>${active.status==='Assigned'?'pickup':active.status==='Returning'?'return to pickup':active.status==='Delivery failed'?'broker decision':'delivery'}</b></p>
     <div id="gps" class="gps${st.state==='sharing'?' on':''}">${gpsBox(st)}</div>
     ${mapBox({shipment:active.id,navigate:true,height:320})}
     <div class="row wrap" style="margin-top:16px">

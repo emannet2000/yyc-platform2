@@ -13,8 +13,10 @@ export const trackUrl=s=>`${PUBLIC_URL.store}/t/${s.track_token}`;
 
 /** Notify people. `to` = user ids. Texts are only sent for kinds marked urgent (sms:true) to keep them useful.
  *  attach: optional async (user) => email attachments for that person (built only when an email is actually sent). */
-export function notify(to,{kind,title,body,shipmentId=null,sms=false,attach=null}){
-  const ids=[...new Set(to.filter(Boolean))];
+export function notify(to,{kind,title,body,shipmentId=null,sms=false,attach=null,excludeUserId=null}){
+  const recipients=[...to.filter(Boolean)];
+  for(const id of [...recipients])for(const m of db.prepare('SELECT user_id,permission FROM store_members WHERE store_id=? AND active=1').all(id)){if(m.permission!=='billing'||['payment','invoice'].includes(kind))recipients.push(m.user_id)}
+  const ids=[...new Set(recipients)].filter(id=>id!==excludeUserId);
   const insert=db.prepare('INSERT INTO notifications(id,user_id,shipment_id,kind,title,body,link) VALUES(?,?,?,?,?,?,?)');
   const rows=ids.map(uid=>{
     const u=db.prepare('SELECT id,role,email,phone,notify_email,notify_sms,disabled FROM users WHERE id=?').get(uid);
@@ -38,21 +40,21 @@ async function deliver({id,u,link},{title,body,sms,attach}){
 }
 
 export function listNotifications(actor,{limit=50}={}){
-  const items=db.prepare('SELECT id,shipment_id,kind,title,body,read_at,created_at,email_status,sms_status FROM notifications WHERE user_id=? ORDER BY created_at DESC,rowid DESC LIMIT ?').all(actor.id,Math.min(200,limit));
-  const unread=db.prepare('SELECT COUNT(*) n FROM notifications WHERE user_id=? AND read_at IS NULL').get(actor.id).n;
+  const items=db.prepare('SELECT id,shipment_id,kind,title,body,read_at,created_at,email_status,sms_status FROM notifications WHERE user_id=? ORDER BY created_at DESC,rowid DESC LIMIT ?').all(actor.user_id||actor.id,Math.min(200,limit));
+  const unread=db.prepare('SELECT COUNT(*) n FROM notifications WHERE user_id=? AND read_at IS NULL').get(actor.user_id||actor.id).n;
   return {items,unread,channels:{email:emailConfigured,sms:smsConfigured}};
 }
 export function markRead(actor,{ids,all}={}){
-  if(all)db.prepare("UPDATE notifications SET read_at=datetime('now') WHERE user_id=? AND read_at IS NULL").run(actor.id);
+  if(all)db.prepare("UPDATE notifications SET read_at=datetime('now') WHERE user_id=? AND read_at IS NULL").run(actor.user_id||actor.id);
   else if(Array.isArray(ids)){
     const q=db.prepare("UPDATE notifications SET read_at=datetime('now') WHERE id=? AND user_id=? AND read_at IS NULL");
-    ids.slice(0,200).forEach(id=>q.run(id,actor.id));
+    ids.slice(0,200).forEach(id=>q.run(id,actor.user_id||actor.id));
   }else throw fail(400,'Nothing to mark');
   return listNotifications(actor);
 }
 export function setPreferences(actor,{notify_email,notify_sms}={}){
   db.prepare('UPDATE users SET notify_email=COALESCE(?,notify_email),notify_sms=COALESCE(?,notify_sms) WHERE id=?')
-    .run(notify_email==null?null:notify_email?1:0,notify_sms==null?null:notify_sms?1:0,actor.id);
+    .run(notify_email==null?null:notify_email?1:0,notify_sms==null?null:notify_sms?1:0,actor.user_id||actor.id);
   return {ok:true};
 }
 
@@ -65,12 +67,12 @@ export function onShipmentAction(action,s,actor,extra={}){
     quote:[[store],{kind:'quote',title:`Your quote for ${id} is ready`,body:`${money(s.price_cents)} for ${where}. Accept it in the app to book.`,sms:true}],
     requote:[[store],{kind:'quote',title:`Revised quote for ${id}`,body:`New price ${money(s.price_cents)} for ${where}.`,sms:true}],
     accept:[B,{kind:'accepted',title:`${id} accepted, needs a driver`,body:`${s.store_name||'The store'} accepted ${money(s.price_cents)}. Offer it to a driver.`}],
-    cancel:[[...B,s.offered_to,driver],{kind:'cancelled',title:`${id} was cancelled`,body:`The request ${where} was cancelled by the store.`}],
+    cancel:[[...B,...[s.offered_to,driver].filter(Boolean)],{kind:'cancelled',title:`${id} was cancelled`,body:`The request ${where} was cancelled by the store.`}],
     offer:[[s.offered_to],{kind:'offer',title:`New job offer ${id}`,body:`${where} · ${s.requested_date||''} ${s.window||''} · you earn ${money(s.rate_cents)}. Accept or decline in the app.`,sms:true}],
     'accept-job':[[...B,store],{kind:'assigned',title:`Driver assigned to ${id}`,body:`${actor.name} will pick up your delivery. Follow it live: ${trackUrl(s)}`}],
     decline:[B,{kind:'declined',title:`${actor.name} declined ${id}`,body:'Offer it to another driver.',sms:true}],
     pickup:[[store],{kind:'pickup',title:`${id} picked up`,body:`Your goods are on the way to ${s.destination}. Track live: ${trackUrl(s)}`}],
-    deliver:[[store,...B],{kind:'delivered',title:`${id} delivered`,body:`Received by ${s.recipient}. The delivery receipt (photos, signature, times and GPS) is attached and in the app.${extra.invoice?` Invoice ${extra.invoice} issued.`:''}`,
+    deliver:[[store,...B],{kind:'delivered',title:`${id} delivered`,body:`Received by ${s.recipient}. The delivery receipt (photos, signature, times and GPS) is attached and in the app.${extra.invoice?` Invoice ${extra.invoice} issued. View and pay invoices: ${PUBLIC_URL.store}/#/invoices`:''}`,
       attach:async u=>u.role==='store'?[{filename:`${id}-receipt.pdf`,content:await buildReceipt(id),contentType:'application/pdf'}]:null}]
   }[action];
   if(T)notify(T[0],{...T[1],shipmentId:id});

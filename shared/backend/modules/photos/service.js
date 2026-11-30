@@ -35,7 +35,7 @@ export function savePhoto(actor,s,kind,photo,{issueId=null}={}){
   try{
     db.prepare(`INSERT INTO shipment_photos(id,shipment_id,kind,issue_id,file,mime,bytes,lat,lng,note,uploaded_by)
       VALUES(?,?,?,?,?,?,?,?,?,?,?)`).run(id,s.id,kind,issueId,file,mime,buf.length,at.lat,at.lng,
-        String(photo.note||'').trim().slice(0,300)||null,actor.id);
+        String(photo.note||'').trim().slice(0,300)||null,actor.user_id||actor.id);
   }catch(e){fs.rmSync(path.join(UPLOAD_DIR,file),{force:true});throw e}
   return id;
 }

@@ -18,7 +18,7 @@ export async function backup(){
   const dir=path.resolve(ROOT,process.env.BACKUP_DIR||path.join(DATA_DIR,'backups'));
   const keep=Number(process.env.BACKUP_KEEP||14);
   fs.mkdirSync(dir,{recursive:true});
-  const stamp=new Date().toISOString().replace(/[:T]/g,'-').slice(0,16);
+  const stamp=new Date().toISOString().replace(/[:.]/g,'-')+'-'+crypto.randomBytes(4).toString('hex');
   const file=path.join(dir,`yyc-${stamp}.db`);
   await db.backup(file);
   // Photos never change once stored, so copying the new ones is enough.

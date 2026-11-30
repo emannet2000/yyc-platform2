@@ -12,6 +12,7 @@ body{background:var(--bg)}main{max-width:760px;margin:0 auto;padding:28px 18px 6
 </style></head><body><main>
 <div class="brand">YYC BROKERS · DELIVERY TRACKING</div>
 <div id="app" class="card"><p class="muted">Loading…</p></div>
+<section id="receiver" class="card" style="margin-top:20px"><h2>Receiver self-service</h2><p>Confirm your receiving hours, share access instructions, or request a change. Rescheduling requires broker approval.</p><div id="receiver-summary"></div><form id="receiver-form"><label>Update type<select name="kind"><option value="hours">Confirm receiving hours</option><option value="instructions">Delivery instructions</option><option value="reschedule">Request rescheduling</option><option value="problem">Report a problem</option></select></label><label>Details<textarea name="text" required maxlength="2000"></textarea></label><div id="reschedule-fields" hidden><label>Requested date<input name="requested_date" type="date"></label><label>Requested window<input name="window" placeholder="09:00–12:00"></label></div><button type="submit" disabled>Send update</button><p id="receiver-feedback" role="status"></p></form><div id="receiver-history"></div></section>
 <p class="muted" style="font-size:11px;margin-top:14px">This page updates by itself. Questions about your delivery? Contact the sender.</p>
 </main>
 <script type="module">
@@ -57,4 +58,9 @@ async function load(){
 }
 const loop=async()=>{let again=true;try{again=await load()}catch{}if(again)setTimeout(loop,15000)};
 loop();
+const receiverForm=document.querySelector('#receiver-form');
+receiverForm.elements.kind.onchange=()=>{document.querySelector('#reschedule-fields').hidden=receiverForm.elements.kind.value!=='reschedule';receiverForm.elements.requested_date.required=receiverForm.elements.kind.value==='reschedule'};
+async function receiverLoad(){const res=await fetch('/api/public/receiver/'+token),d=await res.json();if(!res.ok)throw new Error(d.error||'Receiver link unavailable');document.querySelector('#receiver-summary').textContent='Receiving hours: '+(d.receiving_hours||'Not confirmed')+' · Instructions: '+(d.instructions||'None');document.querySelector('#receiver-history').innerHTML='<h3>Your updates</h3>'+d.requests.map(r=>'<p><b>'+E(r.kind)+'</b> · '+E(r.payload.text)+' · '+E(r.status)+(r.decision?' · '+E(r.decision):'')+'</p>').join('');}
+receiverForm.onsubmit=async e=>{e.preventDefault();const btn=receiverForm.querySelector('button'),feedback=document.querySelector('#receiver-feedback');btn.disabled=true;try{const res=await fetch('/api/public/receiver/'+token,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.fromEntries(new FormData(receiverForm)))}),d=await res.json();if(!res.ok)throw new Error(d.error||'Could not save update');feedback.textContent='Update saved. Requests for changes will be reviewed by the broker.';receiverForm.elements.text.value='';await receiverLoad()}catch(err){feedback.textContent=err.message}finally{btn.disabled=false}};
+receiverLoad().then(()=>{receiverForm.querySelector('button').disabled=false}).catch(err=>{document.querySelector('#receiver-feedback').textContent=err.message;receiverForm.querySelector('button').disabled=true});
 </script></body></html>

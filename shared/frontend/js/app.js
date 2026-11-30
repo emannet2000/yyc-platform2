@@ -1,4 +1,7 @@
+import './advanced.js';
+import {initPwa} from './pwa.js';
 // Shared start-up, routing and login for the three role apps. Each app calls startApp() from its own main.js.
+import {visibleNav,landingPage} from './navigation.js';
 import {session} from './session.js';
 import {api} from './api.js';
 import {shell} from './ui/shell.js';
@@ -6,6 +9,7 @@ import {toast} from './ui/toast.js';
 import {authView,loginHandler,registerHandler} from './ui/auth.js';
 import * as live from './live.js';
 import './actions.js';
+import './platform.js';
 import './ui/map.js';   // builds maps when they appear on the page
 import './photo.js';    // loads photos when they appear on the page
 import {refreshInbox} from './ui/inbox.js';
@@ -18,11 +22,12 @@ export const pageHref=(_role,page)=>route(page);
 
 export function currentPage(){
   const h=location.hash||'#/';
-  const hit=cfg.nav.find(n=>route(n.page)===h);
-  return hit?hit.page:cfg.home;
+  const actor=session.state.actor,hit=visibleNav(actor,cfg.nav).find(n=>route(n.page)===h);
+  return hit?hit.page:landingPage(actor,cfg.nav,cfg.home);
 }
 
 export async function mount(){
+  if(location.hash.startsWith('#account=')){const p=new URLSearchParams(location.hash.slice(1));window.__auth({mode:p.get('account'),data:{token:p.get('token')}});return}
   const actor=session.state.actor;
   // Links in emails/texts look like #open=YYC-1042: show the home page with that delivery open.
   const deep=/^#open=([\w-]+)$/.exec(location.hash);
@@ -37,7 +42,7 @@ export async function mount(){
     refreshInbox();
   }catch(err){
     console.error(err);
-    if(err.status===401||err.status===403){session.clear();return mount()}
+    if(err.status===401){session.clear();return mount()}
     toast('Could not load '+page);
     root.innerHTML=shell(actor,page,`<div class="card empty"><h2>Could not load this view.</h2><p>${err.message}</p></div>`,cfg);
   }
@@ -60,7 +65,7 @@ export function startApp(config){
   window.__auth=patch=>{
     Object.assign(authState,patch);
     if(patch.step===1||!authState.data)window.__regData={};
-    if(!session.state.actor)document.querySelector('#root').innerHTML=authView(authState,cfg);
+    if(!session.state.actor||['forgot','reset','verify','invite'].includes(authState.mode))document.querySelector('#root').innerHTML=authView(authState,cfg);
   };
   window.__login=e=>loginHandler(e,cfg.role);
   window.__register=(e,step)=>registerHandler(e,cfg.role,step);
@@ -72,12 +77,13 @@ export function startApp(config){
   window.addEventListener('hashchange',mount);
 
   // Installable app + opens without signal (service worker; needs https or localhost).
-  if('serviceWorker' in navigator&&window.isSecureContext)navigator.serviceWorker.register('/sw.js').catch(()=>{});
+  initPwa(cfg.role);
   // Live updates run while someone is signed in.
   session.subscribe(st=>st.token?live.start():live.stop());
   session.load();
+  if(location.hash.startsWith('#account=')){mount();return}
   if(session.state.token)live.start();
   if(session.state.actor){
-    api.auth.me().then(a=>session.set(a,session.state.token)).catch(()=>session.clear()).finally(mount);
+    api.auth.me().then(a=>session.set(a,session.state.token)).catch(e=>{if(e.status===401||e.status===403)session.clear()}).finally(mount);
   }else window.__auth({});
 }
