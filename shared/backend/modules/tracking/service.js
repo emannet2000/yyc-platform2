@@ -86,23 +86,3 @@ export function fleet(){
           :(job.dest_lat!=null?{lat:job.dest_lat,lng:job.dest_lng}:null)}};
   });
 }
-
-/** Demo only (broker app): move the driver of a live shipment one step along its route, as if driving. */
-export async function simulateMove(shipmentId){
-  let s=db.prepare('SELECT * FROM shipments WHERE id=?').get(shipmentId);
-  if(!s||!s.driver_id||!LIVE_STATUSES.includes(s.status))throw fail(409,'Only an assigned or in-transit delivery can be simulated');
-  s=await ensureShipmentGeo(s);
-  if(s.pickup_lat==null||s.dest_lat==null)throw fail(409,'This delivery has no map location yet');
-  const line=s.route_geometry?JSON.parse(s.route_geometry):[[s.pickup_lat,s.pickup_lng],[s.dest_lat,s.dest_lng]];
-  const last=db.prepare('SELECT * FROM tracking_snapshots WHERE shipment_id=? ORDER BY rowid DESC LIMIT 1').get(s.id);
-  let i=0;
-  if(last){
-    let best=Infinity;
-    line.forEach(([la,ln],k)=>{const d=(la-last.lat)**2+(ln-last.lng)**2;if(d<best){best=d;i=k}});
-    i=Math.min(line.length-1,i+Math.max(1,Math.ceil(line.length/12)));
-  }
-  const [lat,lng]=line[i];
-  db.prepare(`INSERT INTO tracking_snapshots(id,driver_id,shipment_id,lat,lng,accuracy_m,fresh,simulated) VALUES(?,?,?,?,?,15,1,1)`)
-    .run(nanoid(),s.driver_id,s.id,lat,lng);
-  return {ok:true,lat,lng,step:i,of:line.length-1};
-}

@@ -86,7 +86,7 @@ export async function createBroker({email,name,phone,password}={}){
 export const listBrokers=()=>db.prepare("SELECT id,email,name,phone,disabled,created_at FROM users WHERE role='broker' ORDER BY name").all();
 export function setDisabled(actor,id,disabled){
   if(id===actor.id)throw fail(400,"You can't disable your own account");
-  const r=db.prepare('UPDATE users SET disabled=? WHERE id=?').run(disabled?1:0,id);
+  const r=db.prepare("UPDATE users SET disabled=? WHERE id=? AND role='broker'").run(disabled?1:0,id);
   if(!r.changes)throw fail(404,'User not found');
   return {ok:true};
 }

@@ -1,10 +1,5 @@
-// Store owner app: request deliveries, accept quotes, track, report problems.  http://localhost:3001
-import {createApp} from '../shared/backend/createApp.js';
-
-await createApp({
-  role:'store',
-  port:3001,
-  frontendDir:new URL('./frontend',import.meta.url).pathname,
+export default {
+  frontendDir:new URL('./frontend/',import.meta.url),
   modules:{
     auth:{allowRegister:true},
     shipments:{allowCreate:true,actions:['accept','cancel']},
@@ -23,4 +18,4 @@ await createApp({
     stops:{},
     receipts:{}
   }
-});
+};

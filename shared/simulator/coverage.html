@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Full-platform simulator · YYC Brokers</title>
+  <link rel="stylesheet" href="/shared/css/tokens.css">
+  <link rel="stylesheet" href="/shared/css/base.css">
+  <link rel="stylesheet" href="/simulator/simulator.css">
+  <link rel="stylesheet" href="/simulator/dispatch.css">
+</head>
+<body>
+  <main class="dispatch-lab">
+    <a class="back" href="/simulator/">← Delivery simulator</a>
+    <h1>Full-platform simulator</h1>
+    <p class="muted">Use the real YYC screens with a fresh fictional database, separate from your regular YYC app.</p>
+    <section class="card">
+      <h2>Start an isolated session</h2>
+      <p>From the project directory, run <code>npm run simulator</code>. Open the printed address and check for the yellow Simulation workspace banner on the role screens.</p>
+      <p>Each launch creates disposable accounts, shipments, and upload storage. Stop the simulator to discard that session. Use separate browser tabs to stay signed in to different roles.</p>
+    </section>
+    <section class="card">
+      <h2>Demo accounts</h2>
+      <p>In the isolated session, use <code>demopassword</code> for all three accounts.</p>
+      <div class="lab-table-wrap">
+        <table class="lab-table">
+          <thead><tr><th scope="col">Workspace</th><th scope="col">Email</th></tr></thead>
+          <tbody>
+            <tr><th scope="row"><a href="http://127.0.0.1:3100/store/">Store owner</a></th><td><code>store@example.com</code></td></tr>
+            <tr><th scope="row"><a href="http://127.0.0.1:3100/broker/">Broker</a></th><td><code>broker@example.com</code></td></tr>
+            <tr><th scope="row"><a href="http://127.0.0.1:3100/driver/">Driver</a></th><td><code>driver@example.com</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+    </section>
+    <section class="card">
+      <h2>Platform walkthrough</h2>
+      <div class="lab-table-wrap">
+        <table class="lab-table">
+          <thead><tr><th scope="col">Area</th><th scope="col">Try it in the isolated session</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Accounts and roles</th><td>Register a store and driver, approve the driver, edit profiles and notification preferences, and manage the broker team.</td></tr>
+            <tr><th scope="row">Booking and dispatch</th><td>Book a shipment with pins and extra stops, reuse a saved booking, suggest and revise a price, accept the quote, and offer or decline a job.</td></tr>
+            <tr><th scope="row">Driver operations</th><td>Change availability, upload and verify driver documents, complete pickup and extra stops, and attach photo and signature proof.</td></tr>
+            <tr><th scope="row">Tracking and exceptions</th><td>Watch live events and fleet positions, open a public tracking link, report and resolve an issue, and review broker alerts and inbox updates.</td></tr>
+            <tr><th scope="row">Money and reporting</th><td>Download delivery and pay PDFs, inspect and export invoices and payouts, record a payment, review broker reports, and rate a delivered shipment.</td></tr>
+            <tr><th scope="row">Operations</th><td>Run <code>npm test</code> for the platform suite and <code>npm run test:browser</code> for Chromium navigation checks. Backup and restore use temporary data. Provider tests use local stand-ins.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+    <section class="card">
+      <h2>Separate device and service checks</h2>
+      <p>The simulator uses offline routes and map tiles. External SMS, email, storage, and routing providers require a staging integration check. Android or iOS background GPS, permission prompts, and lock-screen behavior require a native build on a test device.</p>
+    </section>
+  </main>
+</body>
+</html>

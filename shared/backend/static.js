@@ -21,14 +21,12 @@ async function sendFile(reply,file){
   }catch{return false}
 }
 
-/** Serve an app's own frontend at "/" and the shared frontend code at "/shared/". */
-export function serveFrontend(app,{appDir,sharedDir}){
-  appDir=path.resolve(appDir);sharedDir=path.resolve(sharedDir);
-  const handler=root=>async(req,reply)=>{
+/** Serve frontend files from a directory at a wildcard route. */
+export function serveFrontend(app,{root,route}){
+  root=path.resolve(root);
+  app.get(route,async(req,reply)=>{
     const file=inside(root,req.params['*']);
     if(!(file&&await sendFile(reply,file)))reply.code(404).send({error:'Not found'});
     return reply;
-  };
-  app.get('/shared/*',handler(sharedDir));
-  app.get('/*',handler(appDir));
+  });
 }

@@ -11,4 +11,4 @@ const san=['DNS:localhost','IP:127.0.0.1',...ips.map(ip=>'IP:'+ip)].join(',');
 execFileSync('openssl',['req','-x509','-newkey','rsa:2048','-nodes','-days','365','-subj','/CN=yyc-local',
   '-addext','subjectAltName='+san,'-keyout',path.join(dir,'key.pem'),'-out',path.join(dir,'cert.pem')],{stdio:'ignore'});
 console.log(`Created certs/key.pem and certs/cert.pem for ${san}\nAdd to .env:\n  HTTPS_KEY=certs/key.pem\n  HTTPS_CERT=certs/cert.pem`);
-if(ips[0])console.log(`Then on a phone on the same Wi-Fi: https://${ips[0]}:3002 (driver app)`);
+if(ips[0])console.log(`Then on a phone on the same Wi-Fi: https://${ips[0]}:3000/driver/`);

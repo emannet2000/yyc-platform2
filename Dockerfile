@@ -15,4 +15,4 @@ COPY --from=dependencies /app/node_modules ./node_modules
 COPY . .
 RUN mkdir -p /var/data
 EXPOSE 10000
-CMD ["node", "deploy/render.js"]
+CMD ["node", "scripts/start-all.js"]

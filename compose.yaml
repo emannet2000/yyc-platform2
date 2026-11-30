@@ -12,9 +12,7 @@ services:
       TRUST_PROXY: "0"
       HTTPS_CERT: ""
       HTTPS_KEY: ""
-      STORE_PUBLIC_URL: "http://store.localhost:${YYC_PORT:-10000}"
-      DRIVER_PUBLIC_URL: "http://driver.localhost:${YYC_PORT:-10000}"
-      BROKER_PUBLIC_URL: "http://broker.localhost:${YYC_PORT:-10000}"
+      APP_PUBLIC_URL: "http://localhost:${YYC_PORT:-10000}"
       DB_PATH: /var/data/yyc.db
       UPLOAD_DIR: /var/data/uploads
       BACKUP_DIR: /var/data/backups

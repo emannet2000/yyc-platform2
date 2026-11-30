@@ -136,12 +136,6 @@ window.__addPhoto=(shipmentId,e)=>run(e,async()=>{
   await refresh();
 });
 
-/** Broker demo: move the driver one step along the route (for trying the live map without a phone). */
-window.__simulate=(shipmentId,e)=>run(e,async()=>{
-  const r=await api.demo.advance(shipmentId);
-  toast(`Driver moved (step ${r.step} of ${r.of})`);
-});
-
 /** Driver app: start or stop sharing the phone's location. */
 window.__gps=on=>on?gps.start():gps.stop();
 

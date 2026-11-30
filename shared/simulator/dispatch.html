@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dispatch lab · YYC Brokers</title>
+  <link rel="icon" href="/shared/assets/icon-192.png">
+  <link rel="stylesheet" href="/shared/css/tokens.css">
+  <link rel="stylesheet" href="/shared/css/base.css">
+  <link rel="stylesheet" href="/simulator/simulator.css">
+  <link rel="stylesheet" href="/simulator/dispatch.css">
+  <script type="module" src="/simulator/dispatch.js"></script>
+</head>
+<body>
+  <main class="dispatch-lab">
+    <nav class="row wrap lab-nav" aria-label="Simulator modes">
+      <a href="/simulator/">← Delivery simulator</a>
+      <a href="/simulator/practice.html">Practice a single delivery</a>
+    </nav>
+    <h1>Dispatch lab</h1>
+    <p class="muted">Plan a fictional shift with three shipments and two trucks. All travel times are simulated.</p>
+
+    <section class="card" aria-labelledby="trainer-heading">
+      <h2 id="trainer-heading">Trainer exercise</h2>
+      <div class="row wrap lab-controls">
+        <div><label for="exercise">Exercise to start</label><select id="exercise"></select></div>
+        <button id="start-exercise" class="btn light" type="button">Start selected exercise</button>
+      </div>
+      <p id="exercise-goal"></p>
+      <p id="active-exercise" class="muted"></p>
+      <details class="lab-controls">
+        <summary>Share selected exercise</summary>
+        <label for="exercise-link">Exercise link</label>
+        <div class="row wrap">
+          <input id="exercise-link" type="url" readonly>
+          <button id="copy-exercise" class="btn light" type="button">Copy link</button>
+        </div>
+      </details>
+      <p id="share-feedback" class="muted" role="status"></p>
+    </section>
+
+    <section class="card" aria-labelledby="clock-heading">
+      <div class="row between wrap">
+        <div><h2 id="clock-heading">Simulation clock</h2><p id="broker" class="muted"></p></div>
+        <p id="clock" class="lab-clock" aria-live="polite"></p>
+      </div>
+      <div class="row wrap lab-controls">
+        <button class="btn light" type="button" data-minutes="1">+1 min</button>
+        <button class="btn light" type="button" data-minutes="5">+5 min</button>
+        <button class="btn light" type="button" data-minutes="10">+10 min</button>
+        <button id="next-arrival" class="btn" type="button">Advance to next arrival</button>
+      </div>
+      <p id="feedback" class="lab-feedback" role="status"></p>
+    </section>
+
+    <section class="card" aria-labelledby="board-heading">
+      <h2 id="board-heading">Dispatch board</h2>
+      <div class="lab-table-wrap">
+        <table class="lab-table">
+          <caption>Shipment status, delivery risk, and the next action for each load.</caption>
+          <thead><tr><th scope="col">Shipment</th><th scope="col">Status</th><th scope="col">Truck</th><th scope="col">Risk</th><th scope="col">Next action</th></tr></thead>
+          <tbody id="dispatch-rows"></tbody>
+        </table>
+      </div>
+      <h3 class="lab-controls">Fleet</h3>
+      <div id="fleet" class="grid2"></div>
+    </section>
+
+    <section class="card" id="planner" aria-labelledby="planner-heading">
+      <h2 id="planner-heading">Shipment controls and route planner</h2>
+      <div class="row wrap lab-controls">
+        <div><label for="shipment">Inspect shipment</label><select id="shipment"></select></div>
+        <div id="offer-fields"><label for="truck">Truck for offer</label><select id="truck"></select></div>
+      </div>
+      <p id="shipment-guidance" class="muted"></p>
+      <div class="row wrap lab-controls">
+        <button id="offer" class="btn" type="button" hidden>Offer job</button>
+        <button id="accept" class="btn" type="button" hidden>Accept as driver</button>
+        <button id="complete-stop" class="btn" type="button" hidden>Complete next stop</button>
+        <button id="preview-order" class="btn light" type="button" hidden>Preview reverse stop order</button>
+        <button id="confirm-order" class="btn light" type="button" hidden>Confirm new stop order</button>
+        <button id="discard-order" class="btn light" type="button" hidden>Discard preview</button>
+      </div>
+      <figure class="lab-map">
+        <canvas id="route-map" width="740" height="250" aria-hidden="true"></canvas>
+        <figcaption>Solid line shows the current route. The dashed line previews a change. Stop order, arrival times, and tracking freshness are listed below.</figcaption>
+      </figure>
+      <p id="route-location" class="muted"></p>
+      <div class="lab-table-wrap">
+        <table class="lab-table">
+          <caption>Remaining stop order and projected arrivals.</caption>
+          <thead><tr><th scope="col">Stop</th><th scope="col">Window</th><th scope="col">Current order and ETA</th><th scope="col" id="preview-column" hidden>Preview order and ETA</th></tr></thead>
+          <tbody id="route-rows"></tbody>
+        </table>
+      </div>
+      <p id="completed-stops" class="muted"></p>
+    </section>
+
+    <section class="card" aria-labelledby="handoff-heading">
+      <h2 id="handoff-heading">Shift handoff</h2>
+      <p class="muted">Review reserved trucks, active deliveries, and issues before taking over.</p>
+      <ul id="handoff-items"></ul>
+      <div class="grid2 lab-controls">
+        <div><label for="shift-name">Snapshot name</label><input id="shift-name" maxlength="60" placeholder="Morning shift"></div>
+        <div><label for="saved-shift">Saved shift</label><select id="saved-shift"></select></div>
+        <div><label for="incoming">Incoming broker name</label><input id="incoming" maxlength="50" value="Incoming broker"></div>
+      </div>
+      <div class="row wrap lab-controls">
+        <button id="save-shift" class="btn light" type="button">Save named snapshot</button>
+        <button id="resume-shift" class="btn light" type="button">Resume selected shift</button>
+        <button id="takeover" class="btn" type="button">Take over shift</button>
+      </div>
+      <p id="handoff-feedback" class="muted" role="status"></p>
+    </section>
+
+    <section class="card" aria-labelledby="debrief-heading">
+      <h2 id="debrief-heading">Exercise debrief and event timeline</h2>
+      <ul id="criteria"></ul>
+      <p id="debrief-status"></p>
+      <div class="lab-controls"><label for="event-filter">Filter timeline</label><select id="event-filter">
+        <option value="all">All events</option><option value="dispatch">Dispatch</option><option value="delivery">Delivery</option>
+        <option value="window">Delivery windows</option><option value="gps">GPS</option><option value="route">Route changes</option>
+        <option value="shift">Shift handoffs</option><option value="clock">Clock</option>
+      </select></div>
+      <ol id="event-timeline"></ol>
+      <p id="events-empty" class="muted" hidden>No events match this filter.</p>
+    </section>
+  </main>
+</body>
+</html>

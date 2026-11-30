@@ -24,7 +24,15 @@ if(fs.existsSync(plist)){
   };
   let add='';
   for(const [k,v] of Object.entries(keys))if(!xml.includes(`<key>${k}</key>`))add+=`\t<key>${k}</key>\n\t<string>${v}</string>\n`;
+  const modes=/(<key>UIBackgroundModes<\/key>\s*<array>)([\s\S]*?)(<\/array>)/;
+  const currentModes=modes.exec(xml);
+  let addedLocation=false;
+  if(currentModes&&!currentModes[2].includes('<string>location</string>')){
+    xml=xml.replace(modes,(_,start,items,end)=>start+items+'\n\t\t<string>location</string>\n\t'+end);
+    addedLocation=true;
+  }
   if(!xml.includes('<key>UIBackgroundModes</key>'))add+='\t<key>UIBackgroundModes</key>\n\t<array>\n\t\t<string>location</string>\n\t</array>\n';
-  if(add){const i=xml.lastIndexOf('</dict>');xml=xml.slice(0,i)+add+xml.slice(i);fs.writeFileSync(plist,xml)}
-  console.log(`iOS: ${add?'usage descriptions added':'already set'}`);
+  if(add){const i=xml.lastIndexOf('</dict>');xml=xml.slice(0,i)+add+xml.slice(i)}
+  if(add||addedLocation)fs.writeFileSync(plist,xml);
+  console.log(`iOS: ${add||addedLocation?'permissions updated':'already set'}`);
 }

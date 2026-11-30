@@ -7,26 +7,26 @@ import {registerModules} from './modules/index.js';
 import {serveFrontend} from './static.js';
 import {jwtSecret,httpsOptions,TOKEN_TTL,PRODUCTION} from './config.js';
 import {db} from './db/index.js';
-import {publicPage} from './modules/public/routes.js';
+import publicRoutes,{publicPage} from './modules/public/routes.js';
+import store from '../../store-app/workspace.js';
+import driver from '../../driver-app/workspace.js';
+import broker from '../../broker-app/workspace.js';
 
 const SHARED_FRONTEND=path.join(path.dirname(fileURLToPath(import.meta.url)),'../frontend');
 
-/**
- * Start one role's app: its API under /api plus its frontend, in its own process and port.
- * All apps share the same database, which is how a shipment moves from store to broker to driver.
- *
- * @param {object} cfg
- * @param {'store'|'driver'|'broker'} cfg.role  only users with this role can log in or call the API
- * @param {number} cfg.port
- * @param {string} cfg.frontendDir              this app's own index.html, main.js and views
- * @param {object} cfg.modules                  {moduleName: options} to expose, see shared/backend/modules
- */
-export async function createApp({role,port,frontendDir,modules}){
-  const https=httpsOptions();
-  const app=Fastify({bodyLimit:12*1024*1024,logger:{level:process.env.LOG_LEVEL||'info'},
-    https,trustProxy:process.env.TRUST_PROXY==='1'});   // TRUST_PROXY=1 when behind Caddy/nginx, so req.ip is the real client
+const workspaces={store,driver,broker};
 
-  // Each app signs its own tokens, so a token from one app is useless in another. Tokens expire (TOKEN_TTL).
+const SIMULATOR=process.env.YYC_SIMULATOR==='1';
+const EMPTY_TILE=Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR4nGNgAAIAAAUAAXpeqz8AAAAASUVORK5CYII=','base64');
+
+function screen(file){
+  const html=fs.readFileSync(file,'utf8');
+  return SIMULATOR ? html.replace('<body>','<body><aside class="simulator-banner">Simulation workspace · Fictional data · <a href="/simulator/coverage.html">Training checklist</a></aside>') : html;
+}
+
+async function registerWorkspace(app,{role,frontendDir,modules}){
+  // Each workspace signs its own tokens and only accepts its own role.
   await app.register(jwt,{secret:jwtSecret(role),sign:{expiresIn:TOKEN_TTL}});
   const account=db.prepare('SELECT disabled,password_changed_at FROM users WHERE id=?');
   app.decorate('auth',async(req,reply)=>{
@@ -39,37 +39,66 @@ export async function createApp({role,port,frontendDir,modules}){
   });
 
   app.addHook('onSend',async(req,reply)=>{
-    reply.header('X-Content-Type-Options','nosniff');
-    reply.header('X-Frame-Options','DENY');
-    // Cross-origin requests (map tiles) must carry our origin as the referer: OpenStreetMap's
-    // tile policy blocks apps that send none. "same-origin" strips it and gets tiles blocked.
-    reply.header('Referrer-Policy','strict-origin-when-cross-origin');
-    reply.header('Permissions-Policy',role==='driver'?'geolocation=(self), camera=(self)':'geolocation=(), camera=(self)');
-    if(https||PRODUCTION)reply.header('Strict-Transport-Security','max-age=31536000');
+    if(role==='driver')reply.header('Permissions-Policy','geolocation=(self), camera=(self)');
   });
-
   await registerModules(app,{role,modules,prefix:'/api'});
   app.get('/api/health',()=>({ok:true,app:role}));
+  app.get('/',(req,reply)=>{
+    const pathname=req.url.split('?')[0];
+    if(!pathname.endsWith('/'))return reply.redirect('/'+role+'/'+req.url.slice(pathname.length));
+    return reply.type('text/html').header('Cache-Control','no-cache')
+      .send(screen(new URL('index.html',frontendDir)));
+  });
+  serveFrontend(app,{root:fileURLToPath(frontendDir),route:'/*'});
+}
+
+export async function createApp(){
+  const https=httpsOptions();
+  const app=Fastify({bodyLimit:12*1024*1024,logger:{level:process.env.LOG_LEVEL||'info'},
+    https,trustProxy:process.env.TRUST_PROXY==='1'});
+
+  app.addHook('onSend',async(req,reply)=>{
+    reply.header('X-Content-Type-Options','nosniff');
+    reply.header('X-Frame-Options','DENY');
+    reply.header('Referrer-Policy','strict-origin-when-cross-origin');
+    reply.header('Permissions-Policy','geolocation=(), camera=(self)');
+    if(https||PRODUCTION)reply.header('Strict-Transport-Security','max-age=31536000');
+  });
+  for(const [role,workspace] of Object.entries(workspaces)){
+    await app.register(registerWorkspace,{...workspace,role,prefix:'/'+role});
+  }
+  app.get('/healthz',()=>SIMULATOR?{ok:true,simulator:true}:{ok:true});
+  app.get('/',(req,reply)=>reply.type('text/html').header('Cache-Control','no-cache')
+    .send(screen(path.join(SHARED_FRONTEND,'index.html'))));
+  app.get('/simulator',(req,reply)=>reply.redirect('/simulator/'));
+  await app.register(async simulator=>{
+    simulator.addHook('onSend',async(req,reply)=>{
+      reply.header('Content-Security-Policy',"default-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'");
+    });
+    const root=path.join(SHARED_FRONTEND,'../simulator');
+    if(SIMULATOR)simulator.get('/coverage.html',(req,reply)=>reply.type('text/html').header('Cache-Control','no-cache')
+      .send(fs.readFileSync(path.join(root,'coverage.html'),'utf8').replaceAll('http://127.0.0.1:3100','')));
+    serveFrontend(simulator,{root,route:'/*'});
+  },{prefix:'/simulator'});
+  await app.register(publicRoutes,{prefix:'/api'});
+  publicPage(app);
+  serveFrontend(app,{root:SHARED_FRONTEND,route:'/shared/*'});
+
   // Map tiles: OpenStreetMap by default, but set TILE_URL in .env for a paid or self-hosted
   // provider (OSM's volunteer tile servers are only meant for light, referer-identified web use).
+  if(SIMULATOR)app.get('/simulator-tile/*',(req,reply)=>reply.type('image/png').send(EMPTY_TILE));
   app.get('/api/map-config',()=>({
-    tiles:process.env.TILE_URL||'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-    attribution:process.env.TILE_ATTRIBUTION||'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+    tiles:SIMULATOR?'/simulator-tile/{z}/{x}/{y}.png':process.env.TILE_URL||'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+    attribution:SIMULATOR?'Offline demonstration':process.env.TILE_ATTRIBUTION||'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
     maxZoom:Number(process.env.TILE_MAX_ZOOM)||19
   }));
-  // Installable app: manifest + service worker at the site root (a worker only controls pages under its own path).
-  const NAMES={store:'YYC Store',driver:'YYC Driver',broker:'YYC Broker'};
+  app.get('/offline.html',(req,reply)=>reply.type('text/html').header('Cache-Control','no-cache')
+    .send(fs.readFileSync(path.join(SHARED_FRONTEND,'offline.html'))));
   app.get('/manifest.webmanifest',(req,reply)=>reply.type('application/manifest+json').send({
-    name:`${NAMES[role]} · YYC Brokers`,short_name:NAMES[role],start_url:'/',scope:'/',display:'standalone',
-    background_color:'#0c203c',theme_color:'#1d3f68',orientation:role==='driver'?'portrait':'any',
-    icons:[192,512].map(n=>({src:`/shared/assets/icon-${n}.png`,sizes:`${n}x${n}`,type:'image/png',purpose:'any maskable'}))}));
+    id:'/',name:'YYC Brokers',short_name:'YYC Brokers',start_url:'/',scope:'/',display:'standalone',
+    background_color:'#0c203c',theme_color:'#1d3f68',orientation:'any',
+    icons:[192,512].map(n=>({src:`/shared/assets/icon-${n}.png`,sizes:`${n}x${n}`,type:'image/png',purpose:'any'}))}));
   app.get('/sw.js',(req,reply)=>reply.type('text/javascript').header('Cache-Control','no-cache')
     .send(fs.readFileSync(path.join(SHARED_FRONTEND,'sw.js'))));
-  if(modules.public)publicPage(app);          // /t/<token> tracking page for recipients (no login)
-  serveFrontend(app,{appDir:frontendDir,sharedDir:SHARED_FRONTEND});
-
-  const listenPort=Number(process.env.PORT||port);
-  await app.listen({port:listenPort,host:process.env.HOST||'0.0.0.0'});
-  app.log.info(`${role} app on ${https?'https':'http'}://localhost:${listenPort}`);
   return app;
 }

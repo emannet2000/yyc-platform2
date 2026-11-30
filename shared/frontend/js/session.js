@@ -1,4 +1,4 @@
-const KEY='yyc.session';
+const KEY=`yyc.session.${location.pathname.split('/')[1]}`;
 let _state={actor:null,token:null};
 const subs=new Set();
 export const session={

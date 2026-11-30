@@ -1,12 +1,5 @@
-# Caddy gives each app a real HTTPS certificate automatically (Let's Encrypt).
-# Point these three DNS names at your server, install Caddy, put this file at /etc/caddy/Caddyfile, reload.
-# In .env set TRUST_PROXY=1, NODE_ENV=production and the *_PUBLIC_URL values to these addresses.
-store.example.com {
-	reverse_proxy localhost:3001
-}
-driver.example.com {
-	reverse_proxy localhost:3002
-}
-broker.example.com {
-	reverse_proxy localhost:3003
+# Point this DNS name at your server. Caddy obtains the HTTPS certificate.
+# In .env set TRUST_PROXY=1, NODE_ENV=production and APP_PUBLIC_URL=https://yyc.example.com.
+yyc.example.com {
+	reverse_proxy localhost:3000
 }

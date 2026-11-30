@@ -4,9 +4,7 @@
   "type": "module",
   "scripts": {
     "start": "node scripts/start-all.js",
-    "start:store": "node store-app/server.js",
-    "start:driver": "node driver-app/server.js",
-    "start:broker": "node broker-app/server.js",
+    "simulator": "node scripts/start-simulator.js",
     "migrate": "node shared/scripts/migrate.js",
     "seed": "node shared/scripts/seed.js",
     "setup": "node shared/scripts/setup.js",
@@ -14,7 +12,8 @@
     "backup": "node shared/scripts/backup.js",
     "restore": "node shared/scripts/restore.js",
     "cert": "node shared/scripts/cert.js",
-    "test": "node --test 'test/**/*.test.js'"
+    "test": "node --test 'test/**/*.test.js'",
+    "test:browser": "node scripts/test-browser.js"
   },
   "dependencies": {
     "@fastify/jwt": "^8.0.0",

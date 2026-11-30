@@ -1,7 +1,7 @@
-# systemd service: keeps the three apps running and restarts them after a crash or reboot.
+# systemd service: keeps the app running and restarts it after a crash or reboot.
 #   sudo cp deploy/yyc.service /etc/systemd/system/ && sudo systemctl enable --now yyc
 [Unit]
-Description=YYC Brokers (store, driver, broker apps)
+Description=YYC Brokers
 After=network.target
 
 [Service]

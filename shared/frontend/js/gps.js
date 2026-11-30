@@ -88,8 +88,8 @@ export function start(){
   if(!('geolocation' in navigator))return set('unsupported','This browser has no GPS access.');
   if(!window.isSecureContext)return set('insecure','Location needs a secure (https://) address.');
   set('waiting','Waiting for GPS…');
-  lockScreenOn();
   watchId=navigator.geolocation.watchPosition(p=>onPos(p),onErr,OPTS);
+  lockScreenOn();
   // The watch only fires when the phone moves; ask again every 30 s so a parked truck still shows as live.
   heartbeat=setInterval(()=>navigator.geolocation.getCurrentPosition(p=>onPos(p,!lastSent||Date.now()-lastSent.at>25000),()=>{},OPTS),30000);
 }
@@ -100,7 +100,16 @@ let wake=null;
 export const keepAwake={supported:'wakeLock' in navigator&&!nativeGeo,background:!!nativeGeo,get on(){return !!wake}};
 async function lockScreenOn(){
   if(!keepAwake.supported||wake||document.visibilityState!=='visible'||watchId==null)return;
-  try{wake=await navigator.wakeLock.request('screen');wake.addEventListener('release',()=>{wake=null;subs.forEach(f=>f(status()))});subs.forEach(f=>f(status()))}catch{}
+  const watcher=watchId;
+  try{
+    const lock=await navigator.wakeLock.request('screen');
+    if(watchId!==watcher||wake||document.visibilityState!=='visible'){await lock.release();return}
+    wake=lock;
+    lock.addEventListener('release',()=>{
+      if(wake===lock){wake=null;subs.forEach(f=>f(status()))}
+    });
+    subs.forEach(f=>f(status()));
+  }catch{}
 }
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')lockScreenOn()});
 

@@ -3,7 +3,7 @@ import {auth,team} from './api/auth.js';
 import {shipments,templates,availability,reports} from './api/shipments.js';
 import {drivers} from './api/drivers.js';
 import {events} from './api/events.js';
-import {tracking,demo} from './api/tracking.js';
+import {tracking} from './api/tracking.js';
 import {quotes} from './api/quotes.js';
 import {issues} from './api/issues.js';
 import {photos} from './api/photos.js';
@@ -12,4 +12,4 @@ import {notifications} from './api/notifications.js';
 import {money,alerts} from './api/money.js';
 import {documents,pricing,stops} from './api/documents.js';
 
-export const api={auth,team,shipments,drivers,events,tracking,demo,quotes,issues,photos,geo,notifications,money,alerts,templates,availability,reports,documents,pricing,stops};
+export const api={auth,team,shipments,drivers,events,tracking,quotes,issues,photos,geo,notifications,money,alerts,templates,availability,reports,documents,pricing,stops};

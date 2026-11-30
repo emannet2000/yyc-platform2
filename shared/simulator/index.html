@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Delivery simulator · YYC Brokers</title>
+  <link rel="icon" href="/shared/assets/icon-192.png">
+  <link rel="stylesheet" href="/shared/css/tokens.css">
+  <link rel="stylesheet" href="/shared/css/base.css">
+  <link rel="stylesheet" href="/simulator/simulator.css">
+  <script type="module" src="/simulator/simulator.js"></script>
+</head>
+<body>
+  <main>
+    <a class="back" href="/">← Workspaces</a>
+    <h1>Delivery simulator</h1>
+    <p class="muted">Follow a fictional shipment from booking to delivery. The demo runs in this tab.</p>
+
+    <nav class="simulator-modes row wrap" aria-label="Simulator modes">
+      <a class="btn" href="/simulator/practice.html">Practice a delivery</a>
+      <a class="btn light" href="/simulator/dispatch.html">Open dispatch lab</a>
+      <a class="btn light" href="/simulator/coverage.html">Full-platform simulator</a>
+    </nav>
+
+    <div class="demo-settings">
+      <div>
+        <label for="scenario">Scenario</label>
+        <select id="scenario">
+          <option value="standard">On-time delivery</option>
+          <option value="delayed">Traffic delay</option>
+          <option value="missed">Receiver unavailable</option>
+          <option value="signal">GPS signal loss</option>
+          <option value="multi">Two-stop delivery</option>
+        </select>
+      </div>
+      <div>
+        <label for="speed">Playback speed</label>
+        <select id="speed">
+          <option value="3200">Slow · 0.5×</option>
+          <option value="1600" selected>Normal · 1×</option>
+          <option value="800">Fast · 2×</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="presenter">
+      <label for="milestone">Jump to milestone</label>
+      <select id="milestone"></select>
+    </div>
+
+    <details class="share">
+      <summary>Share this scenario</summary>
+      <label for="scenario-link">Scenario link</label>
+      <div class="row wrap">
+        <input id="scenario-link" type="url" readonly>
+        <button id="copy-link" class="btn light" type="button">Copy link</button>
+      </div>
+      <p id="share-status" role="status" class="muted"></p>
+    </details>
+
+    <section class="card" aria-labelledby="sample">
+      <header class="row between wrap">
+        <div>
+          <h2 id="sample">Sample delivery</h2>
+          <p id="route-label" class="muted">Demo warehouse → Demo storefront</p>
+          <p class="muted" id="delivery-window"></p>
+        </div>
+        <p id="status" class="tag blue">Awaiting quote</p>
+      </header>
+      <canvas id="route" width="800" height="340" aria-hidden="true"></canvas>
+      <div aria-live="polite" aria-atomic="true">
+        <p id="detail">The store has submitted a delivery request.</p>
+        <p id="eta" class="muted" hidden></p>
+        <p id="stops" class="muted" hidden></p>
+      </div>
+      <fieldset id="decision" hidden>
+        <legend>Choose what the driver does next</legend>
+        <p class="muted">Explore either outcome in this demo.</p>
+        <div class="row wrap">
+          <button class="btn" id="retry" type="button">Retry drop-off</button>
+          <button class="btn light" id="return" type="button">Return to warehouse</button>
+        </div>
+      </fieldset>
+      <div class="row wrap controls">
+        <button class="btn" id="play" type="button">Play demo</button>
+        <button class="btn light" id="back" type="button">Previous step</button>
+        <button class="btn light" id="step" type="button">Next step</button>
+        <button class="btn light" id="reset" type="button">Reset</button>
+      </div>
+    </section>
+
+    <div class="grid2">
+      <section class="card" aria-labelledby="timeline-heading">
+        <h2 id="timeline-heading">Delivery timeline</h2>
+        <ol id="timeline"></ol>
+      </section>
+
+      <section class="card" aria-labelledby="receiver-heading">
+        <h2 id="receiver-heading">Receiver message previews</h2>
+        <div aria-live="polite">
+          <p id="messages-empty" class="muted">Updates appear here after pickup.</p>
+          <ol id="messages" hidden></ol>
+        </div>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

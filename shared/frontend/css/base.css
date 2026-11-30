@@ -56,3 +56,18 @@ input[type=file]{padding:9px;background:#f6f8fb}
 .daygrid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}.day{border:1px solid var(--line);border-radius:8px;padding:8px;text-align:center;background:#fff;font-size:12px}
 .day.off{background:#f3f4f6;color:#9aa6b6}.day.on{background:#eaf2ec;color:#2f6a4c}.day b{display:block;font-size:15px}.day.custom{outline:2px solid #c8a56b}
 .pin-stop{background:#c8a56b}.pin-stop.done{background:#9aa6b6}
+
+.simulator-banner{position:fixed;z-index:70;bottom:8px;right:8px;max-width:calc(100% - 16px);padding:8px 12px;border-radius:8px;background:#fff3d8;color:#1b3049;border:1px solid #c7a66b;font-size:12px}
+.simulator-banner a{color:#1b3049}
+
+.connection-banner{position:sticky;top:0;z-index:16;margin:0;padding:8px 14px;background:#fff3d8;color:#1b3049;font-size:13px}
+@media(max-width:760px){
+  input,select,textarea{font-size:16px}
+  .grid2,.grid3{grid-template-columns:minmax(0,1fr)}
+  .kpis{grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr))}
+  .daygrid{grid-template-columns:repeat(auto-fit,minmax(38px,1fr))}
+  .day{padding:5px 2px}
+  .card{padding:16px;min-width:0}
+  .simulator-banner{position:relative;inset:auto;max-width:100%;border-radius:0;padding-top:max(8px,env(safe-area-inset-top))}
+  .connection-banner{padding-top:max(8px,env(safe-area-inset-top))}
+}

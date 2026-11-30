@@ -2,7 +2,7 @@
 // Set DRIVER_PUBLIC_URL (the same HTTPS address as on the server) before `npm run sync`.
 const url=process.env.DRIVER_PUBLIC_URL;
 if(!url||!url.startsWith('https://'))
-  throw new Error('Set DRIVER_PUBLIC_URL to the driver app\'s https:// address, e.g. DRIVER_PUBLIC_URL=https://driver.yourdomain.com npm run sync');
+  throw new Error('Set DRIVER_PUBLIC_URL to the driver app\'s https:// address, e.g. DRIVER_PUBLIC_URL=https://yourdomain.com/driver/ npm run sync');
 
 /** @type {import('@capacitor/cli').CapacitorConfig} */
 export default {

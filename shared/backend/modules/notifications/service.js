@@ -3,13 +3,13 @@
 import {nanoid} from 'nanoid';
 import {db} from '../../db/index.js';
 import {fail} from '../http.js';
-import {PUBLIC_URL} from '../../config.js';
+import {APP_PUBLIC_URL,PUBLIC_URL} from '../../config.js';
 import {sendEmail,sendSms,emailConfigured,smsConfigured} from './channels.js';
 import {buildReceipt} from '../receipts/service.js';
 
 const money=c=>c==null?'':'$'+(c/100).toLocaleString('en-CA',{minimumFractionDigits:0,maximumFractionDigits:2});
 const brokers=()=>db.prepare("SELECT id FROM users WHERE role='broker' AND disabled=0").all().map(u=>u.id);
-export const trackUrl=s=>`${PUBLIC_URL.store}/t/${s.track_token}`;
+export const trackUrl=s=>`${APP_PUBLIC_URL}/t/${s.track_token}`;
 
 /** Notify people. `to` = user ids. Texts are only sent for kinds marked urgent (sms:true) to keep them useful.
  *  attach: optional async (user) => email attachments for that person (built only when an email is actually sent). */
@@ -19,7 +19,7 @@ export function notify(to,{kind,title,body,shipmentId=null,sms=false,attach=null
   const rows=ids.map(uid=>{
     const u=db.prepare('SELECT id,role,email,phone,notify_email,notify_sms,disabled FROM users WHERE id=?').get(uid);
     if(!u||u.disabled)return null;
-    const id=nanoid(),link=shipmentId?`${PUBLIC_URL[u.role]}/#open=${shipmentId}`:PUBLIC_URL[u.role];
+    const id=nanoid(),link=shipmentId?`${PUBLIC_URL[u.role]}#open=${shipmentId}`:PUBLIC_URL[u.role];
     insert.run(id,uid,shipmentId,kind,title,body,link);
     return {id,u,link};
   }).filter(Boolean);

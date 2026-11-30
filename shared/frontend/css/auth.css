@@ -15,3 +15,12 @@
 .switch button{flex:1;padding:9px;border:0;background:transparent;border-radius:6px;color:var(--muted)}
 .switch .selected{background:#fff;color:var(--ink);box-shadow:0 2px 6px #00000009}
 @media(max-width:760px){.auth{grid-template-columns:1fr}.hero{padding:23px}.hero h1{font-size:32px}.authright{padding:24px}.roles.three{grid-template-columns:1fr}}
+
+#install-status:not(:empty){margin-top:10px}
+@media(max-width:760px){
+  .auth{min-height:100dvh;grid-template-rows:auto 1fr}
+  .hero{padding:max(20px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) 20px max(20px,env(safe-area-inset-left));gap:14px}
+  .hero h1{font-size:28px;margin:8px 0}
+  .authright{max-height:none;overflow:visible;padding:24px max(20px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left))}
+  .switch button{min-height:44px}
+}

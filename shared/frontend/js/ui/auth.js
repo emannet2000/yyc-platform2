@@ -25,7 +25,7 @@ export function authView({mode='login',step=1,data={}}={},app){
         <button class="${mode==='register'?'selected':''}" onclick="window.__auth({mode:'register',step:1})">Register</button>
       </div>`:`<p class="muted" style="font-size:12px">Accounts are created by YYC operations.</p>`}
       ${mode==='login'?loginForm(label):registerForm(role,step,data)}
-      
+      <p><a href="/">Choose another workspace</a></p>
     </div></section></div>`;
 }
 
@@ -64,7 +64,7 @@ export function loginHandler(e,role){
   e.preventDefault();
   const f=new FormData(e.target);
   api.auth.login({email:f.get('email'),password:f.get('password'),role})
-    .then(({token,actor})=>{session.set(actor,token);toast('Signed in as '+actor.name);location.hash='';window.__mount()})
+    .then(({token,actor})=>{session.set(actor,token);toast('Signed in as '+actor.name);if(!location.hash.startsWith('#open='))location.hash='';window.__mount()})
     .catch(err=>{document.querySelector('#formError').textContent=err.message||'Login failed'});
 }
 export function registerHandler(e,role,step){
@@ -77,6 +77,6 @@ export function registerHandler(e,role,step){
   const maxSteps=role==='driver'?3:2;
   if(step<maxSteps){window.__auth({mode:'register',role,step:step+1,data});return}
   api.auth.register({role,...data})
-    .then(({token,actor})=>{session.set(actor,token);toast('Account created');location.hash='';window.__mount()})
+    .then(({token,actor})=>{session.set(actor,token);toast('Account created');if(!location.hash.startsWith('#open='))location.hash='';window.__mount()})
     .catch(err=>{document.querySelector('#formError').textContent=err.message||'Registration failed'});
 }

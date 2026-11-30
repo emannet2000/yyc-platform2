@@ -36,6 +36,7 @@ async function load(){
     :d.eta?`${Math.max(1,Math.round(d.eta.duration_s/60))} min · ${(d.eta.distance_m/1000).toFixed(1)} km away${d.eta.to==='pickup'?' from pickup':''}${d.eta.stale?' · last known position':''}`
     :(d.date?`Planned ${E(d.date)}${d.window?' · '+E(d.window):''}`:'');
   if(!map){
+    const tiles=await fetch('/api/map-config').then(response=>response.json());
     app.innerHTML=`<div class="eyebrow muted">DELIVERY ${E(d.id)} FROM ${E(d.from).toUpperCase()}</div>
       <div class="big" id="head"></div><div class="muted" id="sub"></div>
       <div class="steps">${STEPS.map((_,i)=>`<div data-i="${i}"></div>`).join('')}</div>
@@ -43,7 +44,7 @@ async function load(){
       <p style="margin-top:16px">To: <b>${E(d.destination)}</b></p>
       <div class="map" id="map" style="height:360px;margin-top:14px"></div>`;
     map=L.map('map',{scrollWheelZoom:false}).setView([51.0447,-114.0719],10);
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap contributors'}).addTo(map);
+    L.tileLayer(tiles.tiles,{maxZoom:tiles.maxZoom,attribution:tiles.attribution}).addTo(map);
     layers=L.layerGroup().addTo(map);
   }
   document.querySelector('#head').textContent=head;document.querySelector('#sub').innerHTML=sub;

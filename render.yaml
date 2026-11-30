@@ -15,7 +15,3 @@ services:
         generateValue: true
       - key: BROKER_JWT_SECRET
         generateValue: true
-      - key: DRIVER_PUBLIC_URL
-        sync: false
-      - key: BROKER_PUBLIC_URL
-        sync: false

@@ -23,7 +23,7 @@ Needs Node 22, plus Android Studio (Android) or Xcode on a Mac (iOS).
 ```sh
 cd mobile/driver
 npm install
-export DRIVER_PUBLIC_URL=https://driver.yourdomain.com   # must be https
+export DRIVER_PUBLIC_URL=https://yourdomain.com/driver/   # must be https
 npm run add:android        # once; or: npm run add:ios
 npm run open:android       # build and run from Android Studio / Xcode
 ```

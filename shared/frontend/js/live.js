@@ -1,6 +1,7 @@
 // Live updates from the server (GET /api/live, Server-Sent Events read with fetch so the login token can be sent).
 // Events: "position" {driverId, lat, lng, recorded_at, shipments:[ids]} and "shipment" {id, status, text, actorId}.
 import {session} from './session.js';
+import {API_BASE} from './api/client.js';
 
 const handlers=new Map();   // type -> Set(fn)
 let ctrl=null,retry=null,connected=false;
@@ -20,7 +21,7 @@ export function start(){
   const token=session.state.token,signal=ctrl.signal;
   (async()=>{
     try{
-      const res=await fetch('/api/live',{headers:{Authorization:'Bearer '+token},signal});
+      const res=await fetch(API_BASE+'/live',{headers:{Authorization:'Bearer '+token},signal});
       if(res.status===401||res.status===403){stop();return}
       if(!res.ok||!res.body)throw new Error('live '+res.status);
       connected=true;emit('status',true);

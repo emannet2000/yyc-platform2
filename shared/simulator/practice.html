@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Practice a delivery · YYC Brokers</title>
+  <link rel="icon" href="/shared/assets/icon-192.png">
+  <link rel="stylesheet" href="/shared/css/tokens.css">
+  <link rel="stylesheet" href="/shared/css/base.css">
+  <link rel="stylesheet" href="/simulator/simulator.css">
+  <script type="module" src="/simulator/practice.js"></script>
+</head>
+<body>
+  <main>
+    <a class="back" href="/simulator/">← Delivery simulator</a>
+    <h1>Practice a delivery</h1>
+    <p class="muted">Build a fictional shipment and switch roles to practice booking, dispatch, and delivery.</p>
+
+    <section class="card" aria-labelledby="exercise-heading">
+      <h2 id="exercise-heading">Guided exercise</h2>
+      <div id="exercise-choice">
+        <label for="guided">Practice mode</label>
+        <select id="guided">
+          <option value="free">Free practice</option>
+          <option value="recovery">Recover a missed second drop-off</option>
+          <option value="dispatch">Recover a declined or expired offer</option>
+        </select>
+      </div>
+      <div id="exercise-progress" hidden>
+        <p id="exercise-instructions"></p>
+        <ul id="exercise-objectives"></ul>
+        <p id="exercise-feedback" role="status"></p>
+      </div>
+      <p id="save-status" class="muted"></p>
+    </section>
+
+    <details class="card">
+      <summary>Saved practice runs</summary>
+      <div class="grid2 practice-field">
+        <div><label for="run-name">Run name</label><input id="run-name" maxlength="60" placeholder="Second stop retry"></div>
+        <div><label for="saved-run">Saved run</label><select id="saved-run"></select></div>
+      </div>
+      <div class="row wrap controls">
+        <button id="save-run" class="btn light" type="button">Save or update named run</button>
+        <button id="load-run" class="btn light" type="button">Resume selected run</button>
+        <button id="compare-run" class="btn light" type="button">Compare with current run</button>
+      </div>
+      <p id="run-status" class="muted" role="status"></p>
+      <div id="run-comparison" class="grid2 practice-field" hidden>
+        <div><h3>Current run</h3><p id="compare-current"></p></div>
+        <div><h3>Saved run</h3><p id="compare-saved"></p></div>
+      </div>
+    </details>
+
+    <section id="linked-setup" class="card" hidden>
+      <h2>Shared scenario setup</h2>
+      <button id="apply-linked-setup" class="btn light" type="button">Start a new run with this setup</button>
+    </section>
+
+    <fieldset class="practice-roles">
+      <legend>View as</legend>
+      <div class="row wrap">
+        <button class="btn light" type="button" data-role="store" aria-pressed="true">Store</button>
+        <button class="btn light" type="button" data-role="broker" aria-pressed="false">Broker</button>
+        <button class="btn light" type="button" data-role="driver" aria-pressed="false">Driver</button>
+        <button class="btn light" type="button" data-role="receiver" aria-pressed="false">Receiver</button>
+      </div>
+    </fieldset>
+
+    <section class="card" aria-labelledby="practice-shipment">
+      <header class="row between wrap">
+        <div>
+          <h2 id="practice-shipment">Demo shipment YYC-DEMO-01</h2>
+          <p id="booking-summary" class="muted"></p>
+        </div>
+        <p id="practice-status" class="tag blue">Draft</p>
+      </header>
+      <p id="practice-summary" class="practice-summary" role="status"></p>
+      <p id="practice-quote" hidden></p>
+      <fieldset id="booking-fields" class="practice-proof" hidden>
+        <legend>Sample booking</legend>
+        <div class="grid2">
+          <div><label for="cargo">Cargo</label><select id="cargo"><option>Cartons</option><option>Retail fixtures</option><option>Palletized goods</option></select></div>
+          <div><label for="weight">Weight (kg)</label><input id="weight" type="number" min="1" max="20000" step="1" value="500"></div>
+          <div><label for="truck">Truck type</label><select id="truck"><option>Box truck</option><option>Flatbed</option></select></div>
+          <div><label for="window">Delivery window</label><select id="window"><option>1:30 PM to 2:00 PM</option><option>2:00 PM to 3:00 PM</option></select></div>
+          <div><label for="route-length">Route</label><select id="route-length"><option value="1">One drop-off</option><option value="2">Two drop-offs</option></select></div>
+        </div>
+        <details class="practice-field">
+          <summary>Customize scenario setup</summary>
+          <div class="grid2 practice-field">
+            <div><label for="stop-one">First stop</label><input id="stop-one" maxlength="45" value="Demo storefront"></div>
+            <div><label for="stop-two">Second stop</label><input id="stop-two" maxlength="45" value="Demo market"></div>
+            <div><label for="issue-trigger">Simulated event</label><select id="issue-trigger">
+              <option value="manual">Choose events during practice</option>
+              <option value="gps">GPS outage after pickup</option>
+              <option value="missed">Receiver unavailable at the second stop</option>
+            </select></div>
+          </div>
+          <fieldset class="practice-proof practice-fleet">
+            <legend>Available demo drivers</legend>
+            <label><input type="checkbox" name="demo-driver" value="0" checked> Alex Demo</label>
+            <label><input type="checkbox" name="demo-driver" value="1" checked> Sam Demo</label>
+            <label><input type="checkbox" name="demo-driver" value="2" checked> Casey Demo</label>
+            <label><input type="checkbox" name="demo-driver" value="3" checked> Morgan Demo</label>
+            <label><input type="checkbox" name="demo-driver" value="4"> Riley Demo</label>
+          </fieldset>
+          <div class="row wrap controls">
+            <button id="save-setup" class="btn light" type="button">Save setup</button>
+            <button id="load-setup" class="btn light" type="button">Load saved setup</button>
+          </div>
+          <p id="setup-status" class="muted" role="status"></p>
+          <div id="setup-link-field" class="practice-field" hidden>
+            <label for="setup-link">Shareable setup link</label>
+            <input id="setup-link" type="url" readonly>
+          </div>
+        </details>
+      </fieldset>
+      <div id="quote-fields" class="practice-field" hidden>
+        <label for="quote-amount">Quote amount (CAD)</label>
+        <input id="quote-amount" type="number" min="1" max="10000" step="0.01" value="125">
+      </div>
+      <div id="dispatch-fields" class="practice-field" hidden>
+        <label for="driver-choice">Fictional driver</label>
+        <select id="driver-choice" aria-describedby="dispatch-note"></select>
+        <p id="dispatch-note" class="muted"></p>
+      </div>
+
+      <fieldset id="practice-proof" class="practice-proof" hidden>
+        <legend>Proof of delivery</legend>
+        <div class="row wrap">
+          <button id="practice-photo" class="btn light" type="button">Attach sample photo</button>
+          <button id="practice-signature" class="btn light" type="button">Add sample signature</button>
+        </div>
+        <p id="proof-status" class="muted" role="status"></p>
+      </fieldset>
+
+      <div class="row wrap controls">
+        <button id="practice-action" class="btn" type="button" hidden></button>
+        <button id="practice-alternative" class="btn light" type="button" hidden></button>
+        <button id="practice-handoff" class="btn light" type="button" hidden></button>
+        <button id="practice-reset" class="btn light" type="button">Start over</button>
+      </div>
+      <details class="practice-field" open>
+        <summary>Decision feedback and hints</summary>
+        <p id="decision-feedback" role="status"></p>
+        <p id="practice-hint" class="muted"></p>
+      </details>
+      <p id="practice-error" class="error" role="alert" hidden></p>
+    </section>
+
+    <section id="tracking-controls" class="card" aria-labelledby="tracking-heading" hidden>
+      <h2 id="tracking-heading">Practice GPS tracking</h2>
+      <p id="gps-preview" role="status"></p>
+      <div class="row wrap controls">
+        <button id="gps-toggle" class="btn light" type="button" hidden></button>
+        <button id="gps-report" class="btn light" type="button" hidden>Mark last location reviewed</button>
+        <a class="btn light" href="/simulator/tracking.html" target="_blank" rel="noopener">Open receiver tracking page</a>
+      </div>
+    </section>
+
+    <section class="card" id="decision-impact" aria-labelledby="impact-heading" hidden>
+      <h2 id="impact-heading">Retry or return</h2>
+      <p id="impact-result" class="muted"></p>
+      <div class="grid2">
+        <div><h3>Retry drop-off</h3><p id="retry-impact"></p></div>
+        <div><h3>Return to warehouse</h3><p id="return-impact"></p></div>
+      </div>
+    </section>
+
+    <section class="card" id="practice-updates" aria-labelledby="practice-updates-title" hidden>
+      <h2 id="practice-updates-title">Receiver updates</h2>
+      <p id="practice-updates-empty" class="muted">Tracking updates will appear after pickup.</p>
+      <ul id="practice-update-list" hidden></ul>
+    </section>
+
+    <section class="card" id="practice-receipt" aria-labelledby="practice-receipt-title" hidden>
+      <h2 id="practice-receipt-title">Sample delivery receipt</h2>
+      <p class="muted">YYC-DEMO-01</p>
+      <ul id="receipt-stops"></ul>
+      <div id="proof-selector" class="practice-field" hidden>
+        <label for="review-stop">Review proof for</label>
+        <select id="review-stop"></select>
+      </div>
+      <div id="proof-review-tools" class="practice-field" hidden>
+        <p id="proof-review-status" role="status"></p>
+        <div id="proof-flag-fields" hidden>
+          <label for="proof-reason">Proof issue</label>
+          <select id="proof-reason"><option value="photo">Unreadable photo</option><option value="signature">Missing signature</option></select>
+        </div>
+        <button id="proof-review-action" class="btn light" type="button" hidden></button>
+      </div>
+    </section>
+
+    <figure class="card practice-attachment" id="practice-attachment" hidden>
+      <figcaption><strong>Sample proof photo</strong></figcaption>
+      <img id="sample-photo" alt="Two sample cartons on a trolley beside a receiving door" loading="lazy">
+    </figure>
+    <section class="card" id="practice-signed-by" aria-labelledby="practice-signature-title" hidden>
+      <h2 id="practice-signature-title">Sample signature</h2>
+      <p id="signature-name" class="sample-signature"></p>
+    </section>
+    <section class="card" id="session-summary" aria-labelledby="session-heading">
+      <h2 id="session-heading">Session summary</h2>
+      <p id="session-outcome" class="muted"></p>
+      <ul id="session-stops"></ul>
+      <ol id="session-actions"></ol>
+      <h3>Receiver update history</h3>
+      <p id="session-no-updates" class="muted">No receiver updates yet.</p>
+      <ul id="session-updates"></ul>
+      <div class="row wrap controls report-controls">
+        <button id="download-report" class="btn" type="button">Download report</button>
+        <button id="print-report" class="btn light" type="button">Print summary</button>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

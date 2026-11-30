@@ -7,10 +7,10 @@ import {nanoid} from 'nanoid';
 import {db} from '../../db/index.js';
 import {fail} from '../http.js';
 import {sendEmail,sendSms,toE164} from './channels.js';
-import {PUBLIC_URL} from '../../config.js';
+import {APP_PUBLIC_URL} from '../../config.js';
 
 const EMAIL_RE=/^\S+@\S+\.\S+$/;
-const trackUrl=s=>`${PUBLIC_URL.store}/t/${s.track_token}`;
+const trackUrl=s=>`${APP_PUBLIC_URL}/t/${s.track_token}`;
 
 /** Checks and tidies the receiver fields of a booking. Empty fields are fine: the receiver is optional. */
 export function receiverFields(b={}){

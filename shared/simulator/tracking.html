@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Receiver tracking demo · YYC Brokers</title>
+  <link rel="icon" href="/shared/assets/icon-192.png">
+  <link rel="stylesheet" href="/shared/css/tokens.css">
+  <link rel="stylesheet" href="/shared/css/base.css">
+  <link rel="stylesheet" href="/simulator/simulator.css">
+  <script type="module" src="/simulator/tracking.js"></script>
+</head>
+<body>
+  <main>
+    <a class="back" href="/simulator/practice.html">← Practice a delivery</a>
+    <h1>Track your demo delivery</h1>
+    <p class="muted">Fictional shipment YYC-DEMO-01</p>
+    <section class="card" aria-labelledby="tracking-status">
+      <div aria-live="polite">
+        <h2 id="tracking-status"></h2>
+        <div class="tracking-detail"><h3>Estimated arrival</h3><p id="tracking-eta"></p></div>
+        <div class="tracking-detail"><h3>Last location update</h3><p id="tracking-position"></p></div>
+      </div>
+    </section>
+    <section class="card" aria-labelledby="tracking-updates-title">
+      <h2 id="tracking-updates-title">Delivery updates</h2>
+      <p id="tracking-empty" class="muted">Updates will appear after pickup.</p>
+      <ul id="tracking-updates"></ul>
+    </section>
+  </main>
+</body>
+</html>

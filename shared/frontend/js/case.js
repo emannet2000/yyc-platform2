@@ -152,7 +152,7 @@ export function caseView(s,actor,ctx={}){
       ${s.track_url&&!['Cancelled'].includes(s.status)?`<div class="row wrap" style="margin-top:10px;gap:8px"><small class="muted">Tracking page for the receiver (no login):</small>
         <button class="btn small light" onclick="window.__copyLink('${E(s.track_url)}')">Copy tracking link</button>
         <a class="textbtn" href="${E(s.track_url)}" target="_blank" rel="noopener">Open ↗</a></div>`:''}
-      ${actor.role==='broker'&&['Assigned','In transit'].includes(s.status)?`<button class="btn small light" style="margin-top:10px" onclick="window.__simulate('${s.id}',event)">Demo: move driver along route</button>`:''}</div>
+    </div>
     <div class="card"><h2>Next step</h2>
       ${simple.length?`<div class="row wrap" style="margin-top:12px">${simple.map(a=>
         `<button class="btn ${a==='cancel'||a==='decline'?'light':''}" onclick="window.__act('${s.id}','${a}')">${ACTION_LABELS[a]||a}</button>`).join('')}</div>`:''}

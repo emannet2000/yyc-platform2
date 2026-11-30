@@ -10,7 +10,7 @@ const hits=new Map();
 setInterval(()=>hits.clear(),60e3).unref();
 const limited=ip=>{const n=(hits.get(ip)||0)+1;hits.set(ip,n);return n>60};
 
-/** Public (no login): /t/<token> page and its data. Served by the store app. */
+/** Public (no login): /t/<token> page and its data. Served outside the role workspaces. */
 export default async function publicRoutes(app){
   app.get('/public/track/:token',(req,reply)=>send(reply,()=>{
     if(limited(req.ip))throw fail(429,'Too many requests, slow down');
